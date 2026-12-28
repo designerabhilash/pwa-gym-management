@@ -4,7 +4,8 @@ const IC = {
   cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg>',
   card: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 11h18"/></svg>',
-  snow: '<svg viewBox="0 0 24 24"><path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/></svg>'
+  snow: '<svg viewBox="0 0 24 24"><path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/></svg>'
 };
 function qrSvg(t) {
   try {
@@ -12,6 +13,33 @@ function qrSvg(t) {
     const q = qrcode(0, 'M'); q.addData(t); q.make();
     return q.createSvgTag({ cellSize: 1, margin: 0, scalable: true });
   } catch (e) { return `<div style="font:11px monospace;word-break:break-all;color:#222;padding:8px">${esc(t)}</div>`; }
+}
+const NOTE_DOT = { in: 'green', out: '', pay: 'green', wait: 'yellow', remind: 'yellow', denied: 'red', alert: 'red' };
+const NOTE_ICON = { in: 'Checked in', out: 'Checked out', pay: 'Payment', remind: 'Fee reminder', denied: 'Entry', alert: 'Security' };
+function notesInner(m) {
+  const ns = notesFor(m.id).slice(0, 8), un = unreadNotes(m.id);
+  const rows = ns.map(n => `<div class="item note-row ${n.read ? '' : 'unread'}" style="align-items:flex-start"><span class="log-dot ${NOTE_DOT[n.kind] || ''}" style="margin-top:6px"></span><div class="grow"><div class="t" style="white-space:normal">${esc(n.title)}</div><div class="s" style="white-space:normal">${esc(n.body)}</div></div><span class="xs mute" style="white-space:nowrap">${ago(n.t)}</span></div>`).join('') || '<div class="empty">Nothing yet. Check-ins, check-outs, payments and fee reminders show up here.</div>';
+  return `<div class="tile-row" style="margin-bottom:8px"><span class="tile-ic">${IC.bell}</span><div class="grow"><h3>Notifications</h3><div class="sm mute">Every time your card is scanned or a payment is recorded</div></div>${un ? `<span class="pill warn">${un} new</span>` : ''}</div><div class="list">${rows}</div>${un ? `<div class="row" style="margin-top:10px"><button class="btn sm" data-act="notes-read" data-id="${m.id}">Mark all as read</button></div>` : ''}`;
+}
+function showScanBanner(n) {
+  const old = $('#scanbanner'); if (old) old.remove();
+  const b = document.createElement('div'); b.id = 'scanbanner'; b.className = 'scanbanner ' + (NOTE_DOT[n.kind] || 'info'); b.setAttribute('role', 'alert');
+  b.innerHTML = `<div class="grow"><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div><button class="x" data-act="banner-x" aria-label="Dismiss">×</button>`;
+  document.body.appendChild(b); try { navigator.vibrate && navigator.vibrate(n.kind === 'alert' || n.kind === 'denied' ? [120, 60, 120] : 80); } catch (e) { }
+  clearTimeout(showScanBanner.t); showScanBanner.t = setTimeout(() => { b.remove(); }, 9000);
+}
+function payCard(m, plan, s, rem) {
+  const c = payCfg(); if (!c) return '';
+  const pend = claimsOf('pending').find(x => x.memberId === m.id);
+  if (pend) return `<section class="card paycard"><h3>Payment sent</h3><p class="sm" style="margin-top:6px">${inr(pend.amount)} · reference ${esc(pend.utr)}. Waiting for the front desk to confirm. You will see it in your notifications.</p></section>`;
+  if (!(rem || s.key === 'due' || s.key === 'expired' || (s.key === 'active' && s.left <= 7))) return '';
+  const amt = plan.price, url = upiUrl(amt, payNote(m, plan));
+  return `<section class="card paycard" id="paycard"><div class="row between"><h3>Pay by UPI</h3><b class="num" style="font-size:24px">${inr(amt)}</b></div>
+    <p class="sm mute" style="margin:4px 0 10px">${esc(plan.name)} plan, paid to ${esc(c.name)}. Scan with any UPI app, or tap the button on this phone.</p>
+    <div class="payqrimg">${qrSvg(url)}</div>
+    <div class="row wrap" style="justify-content:center;margin:12px 0"><a class="btn primary sm" href="${esc(url)}">Open Google Pay, Paytm or another UPI app</a></div>
+    <form data-form="claim" data-id="${m.id}" novalidate><div class="field"><label for="clutr">After paying, enter the 12 digit UPI reference</label><input id="clutr" name="utr" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Shown on the payment screen"></div>
+      <div class="field err" id="claimerr" role="alert"></div><button class="btn block" type="submit">I have paid</button></form></section>`;
 }
 function portalLogin() {
   const names = ['Aman Verma', 'Rohit Yadav', 'Simran Kaur', 'Neha Gupta', 'Vikram Chauhan', 'Anjali Mehta'];
@@ -54,9 +82,12 @@ function portalView() {
   const why = db.freezeReqs.some(r => r.memberId === m.id && r.status === 'pending') ? 'Your request is waiting for the front desk to approve it.'
     : s.key === 'frozen' ? `Your membership is frozen until ${fmtDY(s.until)}.` : 'Only active memberships can be frozen. Pay the pending fee first.';
   const opts = [7, 10, 15, 30].filter(d => d >= db.gym.freezeMin && d <= db.gym.freezeMax).map(d => `<option value="${d}">${d} days</option>`).join('');
-  const left = s.left;
+  const left = s.left, rem = reminderFor(m), gp = String(db.gym.phone || '').replace(/\D/g, '').slice(-10);
+  const remCard = rem ? `<section class="card remcard ${rem.stage === 'overdue' ? 'bad' : rem.stage === 'today' ? 'warn' : 'info'}" aria-label="Fee reminder"><div class="row between"><h3>${esc(reminderTitle(rem))}</h3><b class="num" style="font-size:24px">${inr(pendingAmount(m))}</b></div><p class="sm" style="margin:6px 0 12px">${esc(reminderText(m, rem, true))}</p>${gp.length === 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLink(gp, `Hi, this is ${m.name}. I would like to renew my ${plan.name} membership.`)}">Ask about renewal on WhatsApp</a>` : ''}</section>` : '';
   return `<div class="phone">
     <div class="row">${avatar(m.name, 'lg')}<div class="grow"><h2>Hi, ${esc(first(m.name))}</h2><div class="mute sm">${esc(plan.name)} plan · ${esc(db.gym.name)}</div></div><button class="linkbtn" data-act="portal-out">Switch member</button></div>
+    ${remCard}
+    ${payCard(m, plan, s, rem)}
     <section class="card qrcard" aria-label="Gate pass">
       <span class="qrbanner ${banner[0]}">${esc(banner[1])}</span>
       <div class="qrbox ${paused ? 'paused' : ''}" id="qrbox"><div id="qrsvg"></div>${paused ? `<div class="pause">QR paused while your membership is ${s.key === 'frozen' ? 'frozen' : 'blocked'}</div>` : ''}</div>
@@ -66,6 +97,7 @@ function portalView() {
       <div class="row wrap" style="justify-content:center;margin-top:12px"><button class="btn sm dark" data-act="portal-scan">Demo: scan me at the owner app gate</button><button class="btn sm" data-act="copytok">Copy code</button></div>
       <div class="xs mute" id="qrtok" style="margin-top:8px;word-break:break-all"></div>
     </section>
+    <section class="card" id="notescard">${notesInner(m)}</section>
     <section class="card"><div class="tile-row"><span class="tile-ic">${IC.cal}</span><div class="grow"><h3>Attendance</h3><div class="sm mute">${new Date().toLocaleDateString('en-IN', { month: 'long' })}</div></div><div class="num" style="font-size:30px">${hit} / ${days} <span class="sm mute" style="font-family:var(--font-b)">din</span></div></div>
       <div class="bar-track" style="margin-top:12px"><i style="width:${Math.min(100, Math.round(hit / Math.max(1, days) * 100))}%"></i></div>
       <div class="cal" role="img" aria-label="Days you visited this month">${cal}</div></section>
@@ -87,6 +119,14 @@ function tickPortal() {
   const m = memberOf(ui.portal); if (!m) return;
   const tok = tokenFor(m);
   if (box.dataset.tok !== tok) { box.dataset.tok = tok; $('#qrsvg').innerHTML = qrSvg(tok); $('#qrtok').textContent = tok; }
+  const ns = notesFor(m.id), top = ns[0], seen = (ui.noteSeen = ui.noteSeen || {});
+  if (!(m.id in seen)) seen[m.id] = top ? top.id : '';
+  else if (top && seen[m.id] !== top.id) {
+    const fresh = []; for (const n of ns) { if (n.id === seen[m.id]) break; fresh.push(n); }
+    seen[m.id] = top.id; const c = $('#notescard'); if (c) c.innerHTML = notesInner(m);
+    const loud = fresh.find(n => n.kind !== 'remind'); if (loud && Date.now() - loud.t < 120000) showScanBanner(loud);
+    if (fresh.some(n => n.kind === 'pay' || n.kind === 'in' || n.kind === 'out')) render();   // fee date, QR and status change after a scan or payment
+  }
   const left = SLOT - (Date.now() % SLOT), sec = Math.ceil(left / 1000);
   $('#qrcount').textContent = `New QR in 0:${pad(sec)}`;
   $('#qrring').setAttribute('stroke-dashoffset', (62.83 * (1 - left / SLOT)).toFixed(2));

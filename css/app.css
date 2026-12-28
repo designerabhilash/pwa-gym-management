@@ -303,6 +303,26 @@ body[data-app="member"] .brand i{background:#fff}body[data-app="member"] .brand 
 .sw:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 .site-hero>*{position:relative;z-index:1}
 
+/* ---------- scan notifications and fee reminders ---------- */
+.notified{display:flex;flex-direction:column;gap:2px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.22);font-size:13px;text-align:left}
+.notified b{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
+.note-row.unread .t{font-weight:800}
+.note-row:not(.unread){opacity:.78}
+.remcard{border-left:6px solid var(--info)}
+.remcard.warn{border-left-color:var(--g-warn);background:var(--warn-soft)}
+.remcard.bad{border-left-color:var(--g-bad);background:var(--bad-soft)}
+.scanbanner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:90;max-width:520px;margin:0 auto;display:flex;gap:10px;align-items:flex-start;background:var(--ink);color:var(--card);border-radius:16px;padding:14px 14px 14px 16px;border-left:8px solid var(--info);box-shadow:0 12px 34px rgba(0,0,0,.35);animation:bn .25s ease-out}
+.scanbanner.green{border-left-color:var(--g-ok)}.scanbanner.yellow{border-left-color:var(--g-warn)}.scanbanner.red{border-left-color:var(--g-bad)}
+.scanbanner b{display:block;font-size:16px;color:inherit}.scanbanner span{display:block;font-size:14px;opacity:.9;margin-top:2px}
+.scanbanner .x{color:inherit;background:transparent;border:0;font-size:24px;line-height:1;padding:0 4px;min-width:32px;min-height:32px}
+@keyframes bn{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.scanbanner{animation:none}}
+
+/* ---------- payment QR ---------- */
+.payqrimg{width:min(240px,70vw);margin:0 auto;background:#fff;padding:12px;border-radius:16px;border:1px solid var(--line)}
+.payqrimg svg{display:block;width:100%;height:auto}
+.paycard{border-left:6px solid var(--accent)}
+
 /* ---------- installed app: safe areas and update bar ---------- */
 .top{padding-top:env(safe-area-inset-top)}
 body{padding-bottom:env(safe-area-inset-bottom)}

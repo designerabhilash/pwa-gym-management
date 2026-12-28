@@ -1,6 +1,6 @@
 'use strict';
 /* Admin: reports, plans and pricing, team and classes, gym settings, activity log, data and account. */
-const ADMIN_TABS = [['reports', 'Reports'], ['plans', 'Plans'], ['team', 'Team and classes'], ['website', 'Website'], ['settings', 'Settings'], ['activity', 'Activity'], ['data', 'Data and account']];
+const ADMIN_TABS = [['reports', 'Reports'], ['plans', 'Plans'], ['team', 'Team and classes'], ['website', 'Website'], ['payqr', 'Payment QR'], ['settings', 'Settings'], ['activity', 'Activity'], ['data', 'Data and account']];
 const STATUS_LABEL = { active: 'Active', due: 'Fee due', expired: 'Expired', frozen: 'Frozen', blocked: 'Blocked' };
 const sumAmt = a => a.reduce((s, p) => s + p.amount, 0);
 const intOf = v => /^\d+$/.test(String(v ?? '').trim()) ? +v : NaN;
@@ -19,7 +19,7 @@ const askModal = (title, body, act, id, label) => openModal(`<div class="mh"><h2
 
 function adminView() {
   const t = ADMIN_TABS.some(x => x[0] === ui.adminTab) ? ui.adminTab : 'reports';
-  const body = { reports: adminReports, plans: adminPlans, team: adminTeam, website: adminWebsite, settings: adminSettings, activity: adminActivity, data: adminData }[t]();
+  const body = { reports: adminReports, plans: adminPlans, team: adminTeam, website: adminWebsite, payqr: adminPayQr, settings: adminSettings, activity: adminActivity, data: adminData }[t]();
   return `${deskTabs('admin')}<div class="row between wrap" style="margin-bottom:12px"><div><h2>Admin</h2><div class="mute sm">${esc(db.gym.name)} · signed in as ${esc(ui.session.email)}</div></div></div>
   <div class="admintabs" role="group" aria-label="Admin sections">${ADMIN_TABS.map(([k, l]) => `<button class="chip" data-act="admin-tab" data-t="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div>${body}`;
 }
@@ -206,12 +206,17 @@ function adminSettings() {
     <div class="two"><div class="field"><label for="gf">Shortest freeze, days</label><input id="gf" name="freezeMin" inputmode="numeric" value="${g.freezeMin}"></div>
     <div class="field"><label for="gx">Longest freeze, days</label><input id="gx" name="freezeMax" inputmode="numeric" value="${g.freezeMax}"></div></div>
     <p class="sm mute" style="margin-bottom:12px">Grace days keep the gate yellow, not red, after a fee expires. The freeze limits apply to member requests.</p>
+    <div class="card-h" style="margin-top:18px"><h3>Fee reminders</h3></div>
+    <div class="two"><div class="field"><label for="rb">First reminder, days before</label><input id="rb" name="remindBefore" inputmode="numeric" value="${remindBefore()}"></div>
+    <div class="field"><label for="re">Repeat when overdue, every days</label><input id="re" name="remindEvery" inputmode="numeric" value="${remindEvery()}"></div></div>
+    <div class="field"><label for="op">Your own WhatsApp number <span class="opt">optional</span></label><input id="op" name="ownerPhone" inputmode="numeric" maxlength="12" placeholder="10 digit mobile number" value="${esc(g.ownerPhone || '')}"></div>
+    <p class="sm mute" style="margin-bottom:12px">Reminders also reach you: a daily alert in the bell, and a summary you can send to your own WhatsApp from Fees and dues.</p>
     <div class="field err" id="serr" role="alert"></div>
     <button class="btn primary" type="submit">Save settings</button></form>`;
 }
 FORMS.settings = (f, d) => {
   const name = (d.name || '').trim(), area = (d.area || '').trim(), phone = (d.phone || '').trim();
-  const grace = intOf(d.graceDays), out = intOf(d.autoOutHours), fmin = intOf(d.freezeMin), fmax = intOf(d.freezeMax);
+  const grace = intOf(d.graceDays), out = intOf(d.autoOutHours), fmin = intOf(d.freezeMin), fmax = intOf(d.freezeMax), rb = intOf(d.remindBefore), re = intOf(d.remindEvery), op = String(d.ownerPhone || '').replace(/[\s+-]/g, '').replace(/^91(?=\d{10}$)/, '');
   if (name.length < 2) return fail('serr', 'Enter the gym name.');
   if (area.length < 2) return fail('serr', 'Enter the area.');
   if (!/^[0-9 +()-]{6,20}$/.test(phone)) return fail('serr', 'Enter a valid phone number.');
@@ -219,9 +224,13 @@ FORMS.settings = (f, d) => {
   if (!(out >= 1 && out <= 12)) return fail('serr', 'Auto check-out must be between 1 and 12 hours.');
   if (!(fmin >= 1 && fmin <= 30)) return fail('serr', 'The shortest freeze must be between 1 and 30 days.');
   if (!(fmax >= fmin && fmax <= 180)) return fail('serr', 'The longest freeze must be at least the shortest, and at most 180.');
-  const g = db.gym, next = { name, area, phone, graceDays: grace, autoOutHours: out, freezeMin: fmin, freezeMax: fmax };
-  const labels = { name: 'name', area: 'area', phone: 'phone', graceDays: 'grace days', autoOutHours: 'auto check-out', freezeMin: 'shortest freeze', freezeMax: 'longest freeze' };
-  const ch = Object.keys(next).filter(k => g[k] !== next[k]).map(k => labels[k]);
+  if (!(rb >= 1 && rb <= 14)) return fail('serr', 'The first reminder must be 1 to 14 days before.');
+  if (!(re >= 1 && re <= 14)) return fail('serr', 'Overdue reminders must repeat every 1 to 14 days.');
+  if (op && !/^[6-9]\d{9}$/.test(op)) return fail('serr', 'Enter your 10 digit mobile number, or leave it empty.');
+  const g = db.gym, next = { name, area, phone, graceDays: grace, autoOutHours: out, freezeMin: fmin, freezeMax: fmax, remindBefore: rb, remindEvery: re, ownerPhone: op };
+  const labels = { name: 'name', area: 'area', phone: 'phone', graceDays: 'grace days', autoOutHours: 'auto check-out', freezeMin: 'shortest freeze', freezeMax: 'longest freeze', remindBefore: 'first reminder', remindEvery: 'overdue reminders', ownerPhone: 'owner WhatsApp number' };
+  const cur = { ...g, remindBefore: remindBefore(), remindEvery: remindEvery(), ownerPhone: g.ownerPhone || '' };
+  const ch = Object.keys(next).filter(k => cur[k] !== next[k]).map(k => labels[k]);
   if (!ch.length) return toast('Nothing changed');
   Object.assign(g, next); audit('Settings changed', ch.join(', ')); commit(); render(); toast('Settings saved');
 };
@@ -281,7 +290,7 @@ CHANGE.restore = el => {
 };
 ACT['restore-yes'] = () => {
   const d = ui.pending; ui.pending = null; if (!d || backupError(d)) return closeModal();
-  delete d.exportedAt; delete d.owner; db = d; db.audit = db.audit || []; audit('Backup restored', `${db.members.length} members`);
+  delete d.exportedAt; delete d.owner; db = d; ensureNotes(); db.audit = db.audit || []; audit('Backup restored', `${db.members.length} members`);
   commit(); closeModal(); ui.gate.sel = db.members[0].id; render(); toast('Backup restored');
 };
 FORMS.chpw = async (f, d) => {
@@ -394,3 +403,85 @@ FORMS.site = (f, d) => {
 };
 ACT['site-reset'] = () => askModal('Restore the starter text?', 'Your headline, questions and colour on the website go back to the starter version. Plans, classes and coaches stay as they are.', 'site-reset-yes', 'x', 'Restore');
 ACT['site-reset-yes'] = () => { delete db.site; audit('Website restored to starter text'); commit(); closeModal(); render(); toast('Website restored'); };
+
+
+/* ---------- payment QR: attach the gym's UPI QR, see which payments came in through it ---------- */
+function adminPayQr() {
+  const c = payCfg() || {}, img = ui.payImg !== undefined ? ui.payImg : c.img, T = todayStr(), mon = T.slice(0, 7);
+  const qp = db.payments.filter(p => viaQr(p) && ymd(new Date(p.t)).startsWith(mon)), withRef = qp.filter(p => p.ref).length;
+  const sampleM = db.members[0], plan = planOf(sampleM.planId);
+  const prev = c.upi ? `<div class="payqrimg">${qrSvg(upiUrl(plan.price, payNote(sampleM, plan)))}</div><p class="xs mute" style="text-align:center;margin-top:6px">What a member sees: ${inr(plan.price)} for the ${esc(plan.name)} plan</p>` : '<div class="empty">Attach your QR to see the member view.</div>';
+  const rc = ui.recon;
+  const recon = rc ? `<div class="chips" style="margin:12px 0"><span class="pill ok">${rc.rows.filter(r => r.s === 'ok').length} found</span><span class="pill bad">${rc.rows.filter(r => r.s === 'miss').length} not found</span><span class="pill warn">${rc.rows.filter(r => r.s === 'noref').length} no reference</span></div>
+    <div class="list">${rc.rows.map(r => `<div class="item"><div class="grow"><div class="t">${esc(r.name)} · ${inr(r.amount)}</div><div class="s">${fmtDY(r.day)} · ${r.ref ? 'Ref ' + esc(r.ref) : 'No reference entered'}</div></div><span class="pill ${r.s === 'ok' ? 'ok' : r.s === 'miss' ? 'bad' : 'warn'}">${r.s === 'ok' ? 'In statement' : r.s === 'miss' ? 'Not in statement' : 'Add reference'}</span></div>`).join('') || '<div class="empty">No QR payments in the last 60 days.</div>'}</div>
+    <p class="xs mute" style="margin-top:8px">Checked against ${esc(rc.file)}. Nothing is changed in your records.</p>` : '';
+  return `<div class="grid g2">
+  <section class="card"><div class="card-h"><div><h3>Your gym payment QR</h3><div class="sm mute">${c.upi ? 'Attached · ' + esc(c.upi) : 'Not attached yet'}</div></div><span class="pill ${c.upi ? 'ok' : 'warn'}">${c.upi ? 'Active' : 'Not set'}</span></div>
+    <p class="sm mute" style="margin-bottom:12px">Attach the QR you already use for Google Pay or Paytm. The app reads your UPI ID from it, then makes a QR for each member with the right amount and a note such as <b>${esc(gymCode())} M012 Monthly</b>, so you can see in your UPI app which member paid.</p>
+    <form data-form="payqr" novalidate>
+      <div class="field"><label for="pqfile">Upload your QR picture</label><input id="pqfile" type="file" accept="image/*" data-change="payqr-file"></div>
+      <div class="note" id="pqmsg" role="status" style="margin-bottom:12px">${img ? 'QR picture attached.' : 'A screenshot of your Google Pay or Paytm QR works. You can also type the UPI ID below.'}</div>
+      ${img ? `<img id="pqimg" src="${esc(img)}" alt="Your attached gym QR" style="width:140px;height:140px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:12px">` : '<img id="pqimg" alt="" hidden>'}
+      <div class="field"><label for="pqprov">Received in</label><select id="pqprov" name="provider">${PAYQR_PROVIDERS.map(([k, l]) => `<option value="${k}" ${k === (c.provider || 'Google Pay') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label for="pqupi">UPI ID</label><input id="pqupi" name="upi" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gymname@okaxis" value="${esc(c.upi || '')}"></div>
+      <div class="field"><label for="pqname">Name shown to members</label><input id="pqname" name="name" maxlength="60" value="${esc(c.name || db.gym.name)}"></div>
+      <input type="hidden" id="pqmc" name="mc" value="${esc(c.mc || '')}">
+      <div class="field err" id="pqerr" role="alert"></div>
+      <div class="row wrap"><button class="btn primary" type="submit">${c.upi ? 'Save changes' : 'Attach QR'}</button>${c.upi ? '<button class="btn danger" type="button" data-act="payqr-remove">Remove</button>' : ''}</div>
+    </form></section>
+  <div class="stack">
+    <section class="card"><div class="card-h"><h3>Member view</h3></div>${prev}</section>
+    <section class="card"><div class="card-h"><h3>Paid by QR this month</h3><span class="pill info">${qp.length} payments</span></div>
+      <div class="kpis" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><div class="kpi"><span class="lab">Amount</span><span class="num big">${inr(qp.reduce((x, p) => x + p.amount, 0))}</span></div><div class="kpi"><span class="lab">With reference</span><span class="num big">${withRef} / ${qp.length}</span></div></div>
+      <p class="sm mute">Payments taken through Google Pay, Paytm or your QR are tagged <span class="pill ok">QR</span> in Fees and dues. Members can also pay from their own app and send you the reference to confirm.</p></section>
+  </div></div>
+  <section class="card" style="margin-top:14px"><div class="card-h"><h3>Check against your UPI statement</h3></div>
+    <p class="sm mute" style="margin-bottom:12px">Download the month's statement from Google Pay, Paytm or your bank (CSV, text or Excel saved as CSV), then choose it here. The app checks that each QR payment's reference is in the statement. The file stays in this browser.</p>
+    <div class="field"><label for="pqstmt">Statement file</label><input id="pqstmt" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" data-change="payqr-stmt"></div>${recon}</section>`;
+}
+async function readQrImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const draw = mw => { const k = Math.min(1, mw / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h); return { cv, d: cx.getImageData(0, 0, w, h) }; };
+    let text = '';
+    if (window.jsQR) for (const mw of [1000, 700, 1400, 480]) { const { d } = draw(mw), r = jsQR(d.data, d.width, d.height, { inversionAttempts: 'attemptBoth' }); if (r && r.data) { text = r.data; break; } }
+    return { text, thumb: draw(420).cv.toDataURL('image/jpeg', .85) };
+  } finally { URL.revokeObjectURL(url); }
+}
+CHANGE['payqr-file'] = async el => {
+  const f = el.files && el.files[0], msg = $('#pqmsg'); if (!f || !msg) return;
+  if (!/^image\//.test(f.type)) { msg.textContent = 'Choose a picture (JPG or PNG).'; return; }
+  if (f.size > 8e6) { msg.textContent = 'That picture is too large. Use one under 8 MB.'; return; }
+  msg.textContent = 'Reading the QR…';
+  try {
+    const { text, thumb } = await readQrImage(f), u = parseUpi(text);
+    ui.payImg = thumb; const im = $('#pqimg'); if (im) { im.src = thumb; im.hidden = false; im.style.cssText = 'width:140px;height:140px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:12px'; }
+    if (u) {
+      $('#pqupi').value = u.upi; if (u.name) $('#pqname').value = u.name; $('#pqmc').value = u.mc || '';
+      $('#pqprov').value = /paytm/i.test(u.upi) ? 'Paytm' : /@ok/i.test(u.upi) ? 'Google Pay' : $('#pqprov').value;
+      msg.textContent = `Read your UPI ID: ${u.upi}. Check the details, then tap Attach QR.`;
+    } else msg.textContent = text ? 'That QR is not a UPI payment QR, so the app could not read a UPI ID. Type your UPI ID below.' : 'The picture is attached, but the QR could not be read. Type your UPI ID below.';
+  } catch (e) { msg.textContent = 'Could not open that picture. Try a screenshot saved as JPG or PNG.'; }
+};
+FORMS.payqr = (f, d) => {
+  const upi = (d.upi || '').trim(), name = (d.name || '').trim(), prov = PAYQR_PROVIDERS.some(x => x[0] === d.provider) ? d.provider : 'UPI';
+  if (!UPI_RE.test(upi)) return fail('pqerr', 'Enter your UPI ID, for example gymname@okaxis.');
+  if (name.length < 2) return fail('pqerr', 'Enter the name members will see when they pay.');
+  const was = payCfg(), img = ui.payImg !== undefined ? ui.payImg : (was && was.img) || '';
+  db.gym.pay = { provider: prov, upi, name, mc: /^\d{4}$/.test(d.mc || '') ? d.mc : '', img, updated: Date.now() };
+  ui.payImg = undefined; audit(was ? 'Payment QR changed' : 'Payment QR attached', upi); commit(); render(); toast(was ? 'Payment QR updated' : 'Payment QR attached. Members can now pay by QR.');
+};
+ACT['payqr-remove'] = () => askModal('Remove payment QR?', 'Members will no longer see a QR to pay. Payments already recorded stay as they are.', 'payqr-remove-yes', '', 'Remove');
+ACT['payqr-remove-yes'] = () => { delete db.gym.pay; ui.payImg = undefined; audit('Payment QR removed'); commit(); closeModal(); render(); toast('Payment QR removed'); };
+CHANGE['payqr-stmt'] = el => {
+  const f = el.files && el.files[0]; el.value = ''; if (!f) return;
+  if (f.size > 5e6) return toast('That file is too large for a statement.', true);
+  const r = new FileReader();
+  r.onload = () => {
+    const txt = String(r.result), cut = addDays(todayStr(), -60);
+    ui.recon = { file: f.name, rows: db.payments.filter(p => viaQr(p) && ymd(new Date(p.t)) >= cut).sort((x, y) => y.t - x.t).map(p => ({ name: (memberOf(p.memberId) || {}).name || 'Member', amount: p.amount, day: ymd(new Date(p.t)), ref: p.ref || '', s: !p.ref ? 'noref' : txt.includes(p.ref) ? 'ok' : 'miss' })) };
+    render();
+  };
+  r.onerror = () => toast('Could not read that file.', true); r.readAsText(f);
+};

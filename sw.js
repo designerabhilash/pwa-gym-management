@@ -1,10 +1,11 @@
 'use strict';
 /* Offline-first service worker. The whole app shell is cached on install, so the gate, fees and dashboards keep
    working with no signal. A new version waits until the person taps "Refresh" in the update bar. */
-const VERSION = 'cafee8d91f', CACHE = 'gym-app-' + VERSION;
+const VERSION = '9534649b71', CACHE = 'gym-app-' + VERSION;
 const SHELL = [
  "./",
  "DEPLOY.md",
+ "README.md",
  "css/app.css",
  "css/fonts.css",
  "fonts/big-shoulders-display-latin-700-normal.woff2",

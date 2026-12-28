@@ -21,7 +21,8 @@ function resultPanel(r) {
     <h2>${esc(r.title)}</h2>
     ${m ? `<div class="who">${avatar(m.name)}<div><b>${esc(m.name)}</b><div class="sm" style="opacity:.85">${esc(planOf(m.planId).name)} · valid till ${fmtD(m.exp)}</div></div></div>` : ''}
     <p class="msg">${esc(r.msg)}</p>
-    <div class="acts">${r.collect && m ? `<button class="btn dark" data-act="fee-modal" data-id="${m.id}">Collect ${inr(pendingAmount(m))}</button>` : ''}<button class="btn" data-act="gate-clear">Next member</button></div>
+    ${r.note && m ? `<div class="notified"><b>Member notified in the app</b><span>${esc(r.note.title)} · ${esc(r.note.body)}</span></div>` : ''}
+    <div class="acts">${r.note && m ? `<button class="btn" data-act="wa-note" data-id="${r.note.id}">Send on WhatsApp</button>` : ''}${r.collect && m ? `<button class="btn dark" data-act="fee-modal" data-id="${m.id}">Collect ${inr(pendingAmount(m))}</button>` : ''}<button class="btn" data-act="gate-clear">Next member</button></div>
   </div>`;
 }
 function gateView() {
@@ -75,6 +76,8 @@ function feesView() {
       <button class="btn sm ${urgent ? 'primary' : ''}" data-act="fee-modal" data-id="${m.id}">Collect</button></div>`;
   };
   return `${deskTabs('fees')}
+  ${claimsCard()}
+  ${remindersCard()}
   <div class="kpis" style="margin-bottom:14px">
     <div class="kpi hot"><span class="lab">Pending dues</span><span class="num big">${inr(due.reduce((a, m) => a + pendingAmount(m), 0))}</span><span class="sub">${due.length} members</span></div>
     <div class="kpi"><span class="lab">Collected today</span><span class="num big">${inr(todayPay.reduce((a, p) => a + p.amount, 0))}</span><span class="sub">${todayPay.length} payments</span></div>
@@ -84,9 +87,27 @@ function feesView() {
     <section class="card"><h3 class="card-h">Fee expired</h3><div class="list">${due.map(m => row(m, true)).join('') || '<div class="empty">Everyone is paid up.</div>'}</div></section>
     <div class="stack">
       <section class="card"><h3 class="card-h">Expiring soon</h3><div class="list">${soon.map(m => row(m, false)).join('') || '<div class="empty">Nothing expiring this week.</div>'}</div></section>
-      <section class="card"><h3 class="card-h">Latest payments</h3><div class="list">${[...db.payments].sort((a, b) => b.t - a.t).slice(0, 6).map(p => { const m = memberOf(p.memberId); return `<div class="item">${avatar(m.name)}<div class="grow"><div class="t">${esc(m.name)}</div><div class="s">${esc(p.receipt)} · ${esc(p.mode)} · ${ago(p.t)}</div></div><b class="num" style="font-size:20px">${inr(p.amount)}</b></div>`; }).join('')}</div></section>
+      <section class="card"><h3 class="card-h">Latest payments</h3><div class="list">${[...db.payments].sort((a, b) => b.t - a.t).slice(0, 6).map(p => { const m = memberOf(p.memberId); return `<div class="item">${avatar(m.name)}<div class="grow"><div class="t">${esc(m.name)}</div><div class="s">${esc(p.receipt)} · ${esc(payLabel(p.mode))}${viaQr(p) ? ' <span class="pill ok">QR</span>' : ''} · ${ago(p.t)}</div></div><b class="num" style="font-size:20px">${inr(p.amount)}</b></div>`; }).join('')}</div></section>
     </div>
   </div>`;
+}
+function claimsCard() {
+  const cl = claimsOf('pending'); if (!cl.length) return '';
+  return `<section class="card" id="claims" style="margin-bottom:14px;border-left:6px solid var(--g-warn)"><div class="card-h"><div><h3>QR payments to confirm</h3><div class="sm mute">Members say they paid. Match each one with your ${esc(payCfg() && payCfg().provider !== 'UPI' ? payCfg().provider : 'UPI')} history.</div></div><span class="pill warn">${cl.length}</span></div>
+    <div class="list">${cl.map(c => { const m = memberOf(c.memberId); return `<div class="item" style="flex-wrap:wrap">${avatar(m.name)}<div class="grow"><div class="t">${esc(m.name)} · ${inr(c.amount)}</div><div class="s">${esc(planOf(c.planId).name)} · Ref ${esc(c.utr)} · ${ago(c.t)}</div></div><button class="btn sm primary" data-act="claim-yes" data-id="${c.id}">Confirm</button><button class="btn sm" data-act="claim-no" data-id="${c.id}">Not received</button></div>`; }).join('')}</div></section>`;
+}
+function remindersCard() {
+  const L = reminderList(), todo = L.filter(x => !sentAt(x.r)), T = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  const tone = x => x.r.stage === 'overdue' ? 'bad' : x.r.stage === 'today' ? 'warn' : 'info';
+  const rows = L.map(x => { const t = sentAt(x.r);
+    return `<div class="item">${avatar(x.m.name)}<div class="grow"><div class="t">${esc(x.m.name)}</div><div class="s" style="white-space:normal"><span class="pill ${tone(x)}">${esc(reminderTitle(x.r))}</span><div style="margin-top:4px">${inr(pendingAmount(x.m))}${t > 0 ? ` · opened ${fmtT(t)}` : t < 0 ? ' · skipped' : ''}</div></div></div>
+      <button class="btn sm ${t ? '' : 'primary'}" data-act="remind-send" data-id="${x.m.id}" aria-label="${t ? 'Remind again' : 'Remind'} ${esc(x.m.name)} on WhatsApp">${t ? 'Again' : 'WhatsApp'}</button></div>`; }).join('');
+  const total = todo.reduce((a, x) => a + pendingAmount(x.m), 0), ph = String(db.gym.ownerPhone || '').replace(/\D/g, '');
+  return `<section class="card" id="reminders" style="margin-bottom:14px"><div class="card-h"><div><h3>Fee reminders for today</h3><div class="sm mute">${T}</div></div><span class="pill ${todo.length ? 'warn' : 'ok'}">${todo.length ? todo.length + ' to send' : 'All done'}</span></div>
+    <p class="sm mute" style="margin-bottom:12px">Members also see these in their app. A reminder goes out ${remindBefore()} days before, 1 day before and on the day the fee ends, then every ${remindEvery()} days after.</p>
+    <div class="row wrap" style="margin-bottom:12px"><button class="btn primary" data-act="remind-queue" ${todo.length ? '' : 'disabled'}>Send all on WhatsApp${todo.length ? ' · ' + todo.length : ''}</button><button class="btn" data-act="owner-digest">Send me today's summary${ph ? '' : ' (add my number)'}</button></div>
+    ${todo.length ? `<div class="sm mute" style="margin-bottom:8px">${inr(total)} to collect from these members.</div>` : ''}
+    <div class="list">${rows || '<div class="empty">Nobody needs a reminder today.</div>'}</div></section>`;
 }
 function feePreview(m, planId) {
   const plan = planOf(planId), T = todayStr();
@@ -101,9 +122,20 @@ function feeModal(id) {
     <div class="field"><label for="feeamt">Amount received (₹)</label><input id="feeamt" name="amount" type="number" min="0" step="1" value="${plan.price}"></div>
     <div class="field"><label for="feemode">Paid by</label><select id="feemode" name="mode">${payOptions('Google Pay')}</select></div>
     <div class="field"><label for="feeref">UPI reference or UTR, optional</label><input id="feeref" name="ref" maxlength="30" autocomplete="off" placeholder="12 digit number from the payment screen"></div>
+    ${payCfg() ? '<button class="btn block" type="button" data-act="fee-qr" data-id="' + m.id + '" style="margin-bottom:12px">Show payment QR for this amount</button>' : ''}
     <div class="note" id="feeprev" style="margin-bottom:14px">New expiry date: <b>${feePreview(m, plan.id)}</b></div>
     <button class="btn primary block" type="submit">Collect and renew</button>
   </form>`;
+}
+function qrPayModal(id, planId, amount) {
+  const m = memberOf(id), plan = planOf(planId), c = payCfg(), note = payNote(m, plan);
+  return `<div class="mh"><div><h2>Pay by QR</h2><div class="mute sm">${esc(m.name)} · ${esc(plan.name)}</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="payqrimg">${qrSvg(upiUrl(amount, note))}</div>
+  <div style="text-align:center;margin:10px 0 14px"><div class="num big">${inr(amount)}</div><div class="sm">Scan with Google Pay, Paytm or any UPI app</div><div class="sm mute">Pays ${esc(c.name)} · ${esc(c.upi)}</div><div class="xs mute" style="margin-top:6px">Note on the payment: <b>${esc(note)}</b></div></div>
+  <div class="field"><label for="qrutr">UPI reference, 12 digits <span class="opt">optional</span></label><input id="qrutr" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="From the member's payment screen"></div>
+  <div class="field err" id="qrerr" role="alert"></div>
+  <div class="row"><button class="btn primary grow" data-act="qr-paid" data-id="${m.id}" data-plan="${plan.id}" data-amt="${amount}">Payment received</button><button class="btn" data-act="fee-modal" data-id="${m.id}">Back</button></div>
+  <p class="xs mute" style="margin-top:10px">Tap Payment received only after the money shows in your ${esc(c.provider === 'UPI' ? 'UPI' : c.provider)} app.</p>`;
 }
 function receiptModal(p) {
   const m = memberOf(p.memberId), plan = planOf(p.planId);
@@ -194,9 +226,9 @@ function requestsView() {
 /* ---------- alerts ---------- */
 function alertsModal() {
   const rows = db.alerts.filter(a => !a.done).slice(0, 14).map(a => {
-    const go = { fee: ['fee-modal', 'Collect'], share: ['member-open', 'View member'], freeze: ['go-requests', 'Review'], lead: ['go-leads', 'Open'] }[a.type];
-    return `<div class="item" style="align-items:flex-start"><span class="log-dot ${a.type === 'share' ? 'red' : a.type === 'fee' ? 'yellow' : ''}" style="margin-top:6px;${a.read ? 'opacity:.35' : ''}"></span><div class="grow"><div class="t" style="white-space:normal">${esc(a.title)}</div><div class="s" style="white-space:normal">${esc(a.body)} · ${ago(a.t)}</div></div><button class="btn sm" data-act="alert-go" data-type="${a.type}" data-id="${a.memberId || ''}">${go[1]}</button></div>`;
+    const go = { fee: ['fee-modal', 'Collect'], share: ['member-open', 'View member'], freeze: ['go-requests', 'Review'], lead: ['go-leads', 'Open'], digest: ['go-fees', 'Open reminders'], claim: ['go-fees', 'Confirm'] }[a.type];
+    return `<div class="item" style="align-items:flex-start"><span class="log-dot ${a.type === 'share' ? 'red' : a.type === 'fee' || a.type === 'digest' || a.type === 'claim' ? 'yellow' : ''}" style="margin-top:6px;${a.read ? 'opacity:.35' : ''}"></span><div class="grow"><div class="t" style="white-space:normal">${esc(a.title)}</div><div class="s" style="white-space:normal">${esc(a.body)} · ${ago(a.t)}</div></div><button class="btn sm" data-act="alert-go" data-type="${a.type}" data-id="${a.memberId || ''}">${go[1]}</button></div>`;
   }).join('') || '<div class="empty">No alerts. All clear.</div>';
-  return `<div class="mh"><div><h2>Alerts</h2><div class="mute sm">Fee expiry, card sharing, freeze requests and new leads</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
+  return `<div class="mh"><div><h2>Alerts</h2><div class="mute sm">Fee reminders, card sharing, freeze requests and new leads</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="list">${rows}</div><div class="row" style="margin-top:14px"><button class="btn sm" data-act="alerts-read">Mark all as read</button></div>`;
 }

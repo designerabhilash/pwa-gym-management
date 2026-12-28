@@ -155,5 +155,5 @@ ACT['auth-restore-yes'] = () => {
   const d = ui.pending; ui.pending = null; if (!d || acc() || backupError(d) || !d.owner) return closeModal();
   const o = d.owner; delete d.owner; delete d.exportedAt;
   saveAcc({ name: o.name, email: o.email, gym: o.gym, salt: o.salt, hash: o.hash, rsalt: o.rsalt, rhash: o.rhash, created: o.created || Date.now() });
-  db = d; db.audit = db.audit || []; audit('Backup restored on a new device', o.email); commit(); ui.authTab = 'in'; ui.gate.sel = db.members[0].id; closeModal(); render(); toast('Restored. Sign in with the owner password.');
+  db = d; ensureNotes(); db.audit = db.audit || []; audit('Backup restored on a new device', o.email); commit(); ui.authTab = 'in'; ui.gate.sel = db.members[0].id; closeModal(); render(); toast('Restored. Sign in with the owner password.');
 };

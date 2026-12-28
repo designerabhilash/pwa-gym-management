@@ -1,4 +1,4 @@
-# GYM Management PWA App
+# VX9 Gym
 
 A gym management app that runs in the browser and installs on a phone like a normal app. It covers the gym's front desk, the owner's dashboard, a member app and the gym's public website, all in one project with no build step.
 
@@ -10,12 +10,21 @@ A gym management app that runs in the browser and installs on a phone like a nor
 - Each member has a rotating QR code that changes every 30 seconds, so a screenshot or a forwarded photo stops working.
 - Printed passes with a fixed code are also supported.
 - The gate shows a colour result: green welcome, yellow fee due (within grace days), red for expired, frozen, blocked or replaced passes.
-- Card sharing alert: a code used to enter again while the member is already inside raises an alert for the owner.
+- Card sharing alert: a code used to enter again while the member is already inside raises an alert for the owner, and the member is told too.
 - Scan with the phone camera or type or paste a code. The camera works on https and on localhost.
+
+**Scan confirmations (member knows what happened)**
+- Every scan writes a notification to the member's app: checked in, checked out, entry not allowed, or "your card was scanned again". Every recorded payment adds a receipt notification with amount, mode, reference and receipt number.
+- A banner with a short vibration appears in the Member app the moment a scan or payment happens. Two tabs or windows of the same browser stay in step.
+- The gate result shows what the member was told and has a **Send on WhatsApp** button with the message ready.
 
 **Fees and dues**
 - Collect fees by Google Pay QR, Paytm QR, cash, card or other UPI, with an optional payment reference.
+- **Payment QR:** the owner attaches the gym's Google Pay or Paytm QR in **Admin > Payment QR** (upload a picture and the app reads the UPI ID, or type it). The app then makes a QR for each member with the right amount and a note such as `PFC M012 Monthly`, so the owner can see in their UPI app which member paid. Payments taken this way are tagged **QR**.
+- Members can pay from the Member app (QR, or an "open in UPI app" button on a phone), then send the 12 digit UPI reference. The owner sees it under **QR payments to confirm**, checks it in their UPI app and taps Confirm, which records the payment and renews the membership. A reference can only be used once.
+- **Check against your UPI statement:** choose a statement file from Google Pay, Paytm or the bank, and the app shows which QR payments are in it.
 - Pending dues, expiring memberships and receipts.
+- **Fee reminders:** one at the number of days you set before the fee ends, one the day before, one on the day, then every few days after. The Member app shows a reminder card and a notification for each step. The owner gets a daily alert in the bell, a "Fee reminders for today" list in **Fees and dues** with a WhatsApp button per member, **Send all on WhatsApp** (one member at a time), and a summary to send to their own WhatsApp number. Set the timing and your number in **Admin > Settings**.
 - Monthly CSV report of all new members and everyone who paid by Google Pay or Paytm. It opens cleanly in Excel.
 
 **Owner app** (sign-in required)
@@ -108,14 +117,16 @@ It is plain HTML, CSS and JavaScript. There is no framework and no build step.
 
 - **Data is per device.** Each browser or installed app has its own copy. Changes on one phone do not appear on another.
 - **No server.** Owner sign-in locks the screen but cannot protect data the way a server can. Anyone with access to the browser's storage can read it.
-- **No real messaging or payments.** WhatsApp buttons open a pre-filled chat. Payments are recorded by hand and not checked against Google Pay or Paytm.
+- **The app cannot see money arrive.** It has no link to Google Pay, Paytm or the bank, so a person confirms each QR payment after checking their own UPI app. Automatic matching needs a payment gateway or bank API.
+- **No real messaging or payments.** WhatsApp buttons open a chat with the message ready, and a person taps Send. Nothing is sent automatically. Automatic reminders and confirmations need the WhatsApp Business API, for example through the n8n workflow. Payments are recorded by hand and not checked against Google Pay or Paytm.
+- **Member notifications stay on the device.** The Member app only shows them live when it runs in the same browser as the gate. On a separate phone they need the shared database from the roadmap.
 - **Backups hold member QR secrets.** Keep backup files private.
 
 ## Roadmap
 
 - Shared database and real multi-gym accounts, so each gym owner sees only their own gym, with sign-in by mobile number and password. The free Supabase plan is the planned route.
-- UPI payment QR generated at the fee counter.
-- Real WhatsApp reminders for dues and classes.
+- Automatic payment matching through a payment gateway (UPI webhooks).
+- Automatic WhatsApp reminders and scan confirmations, and push notifications to member phones, once there is a shared database.
 
 ## Licence
 
