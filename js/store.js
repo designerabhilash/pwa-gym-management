@@ -8,15 +8,15 @@ const memberOf = id => db.members.find(m => m.id === id);
 function seed() {
   const now = Date.now(), T = todayStr(), R = mulberry(11), pick = a => a[Math.floor(R() * a.length)];
   const plans = [
-    { id: 'm1', name: 'Monthly', days: 30, price: 1500, perks: ['Gym floor access', 'Free fitness assessment'] },
-    { id: 'q3', name: 'Quarterly', days: 90, price: 4000, perks: ['All group classes', '1 diet consult'], tag: 'Most picked' },
-    { id: 'h6', name: 'Half-yearly', days: 180, price: 7000, perks: ['All group classes', '2 personal training sessions'] },
-    { id: 'y1', name: 'Yearly', days: 365, price: 12000, perks: ['All group classes', '4 personal training sessions', 'Freeze up to 30 days'] }
+    { id: 'm1', name: 'Monthly', days: 30, price: 1500, freeze: false, perks: ['Gym floor access', 'Free fitness assessment'] },
+    { id: 'q3', name: 'Quarterly', days: 90, price: 4000, freeze: false, perks: ['All group classes', '1 diet consult'], tag: 'Most picked' },
+    { id: 'h6', name: 'Half-yearly', days: 180, price: 7000, freeze: true, perks: ['All group classes', '2 personal training sessions', 'Freeze option'] },
+    { id: 'y1', name: 'Yearly', days: 365, price: 12000, freeze: true, perks: ['All group classes', '4 personal training sessions', 'Freeze up to 30 days'] }
   ];
   const P = id => plans.find(p => p.id === id);
   const specs = [
     ['Aman Verma', 'M', 'm1', 12], ['Priya Sharma', 'F', 'q3', 40], ['Rohit Yadav', 'M', 'm1', 2], ['Simran Kaur', 'F', 'm1', -1],
-    ['Karan Singh', 'M', 'h6', -2], ['Neha Gupta', 'F', 'm1', -19], ['Vikram Chauhan', 'M', 'y1', 215], ['Anjali Mehta', 'F', 'q3', 25],
+    ['Karan Singh', 'M', 'h6', -2], ['Neha Gupta', 'F', 'm1', -19], ['Vikram Chauhan', 'M', 'y1', 215], ['Anjali Mehta', 'F', 'h6', 25],
     ['Pooja Rawat', 'F', 'm1', 'new'], ['Harpreet Gill', 'M', 'q3', 'new'], ['Sandeep Malik', 'M', 'm1', 'new'], ['Isha Arora', 'F', 'm1', 'new'],
     ['Deepak Nair', 'M', 'm1', 20], ['Kavya Reddy', 'F', 'q3', 61], ['Mohit Tyagi', 'M', 'm1', 27], ['Ritu Bansal', 'F', 'y1', 140],
     ['Arvind Joshi', 'M', 'h6', 77], ['Sneha Kulkarni', 'F', 'm1', -4], ['Gaurav Khanna', 'M', 'q3', 33], ['Tanvi Saxena', 'F', 'm1', 17],
@@ -390,8 +390,13 @@ function addMember({ name, phone, gender, planId, mode, amount, ref }) {
 }
 
 /* ---------- freeze ---------- */
+/* Freeze is a perk of the long plans. A plan can say so itself; older saved plans fall back to "180 days or more". */
+const planFreezes = p => !!p && (p.freeze !== undefined ? !!p.freeze : p.days >= 180);
+const freezePlanNames = () => { const n = db.plans.filter(planFreezes).map(p => p.name); return !n.length ? 'no' : n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
+const freezeWhy = m => `Freeze is only available on ${freezePlanNames()} plans. Your ${planOf(m.planId).name} plan cannot be frozen.`;
 function freezeError(m, from, days) {
   const g = db.gym;
+  if (!planFreezes(planOf(m.planId))) return freezeWhy(m);
   if (!from || !days) return 'Choose a start date and the number of days.';
   if (from < todayStr()) return 'The freeze cannot start in the past.';
   if (days < g.freezeMin || days > g.freezeMax) return `A freeze must be between ${g.freezeMin} and ${g.freezeMax} days.`;
@@ -407,6 +412,7 @@ function requestFreeze({ memberId, from, days, reason }) {
 }
 function decideFreeze(id, approve) {
   const r = db.freezeReqs.find(x => x.id === id), m = memberOf(r.memberId);
+  if (approve && !planFreezes(planOf(m.planId))) approve = false;   // plan changed after the request was sent
   r.status = approve ? 'approved' : 'rejected';
   if (approve) { m.freeze = { from: r.from, to: addDays(r.from, r.days - 1), days: r.days }; m.exp = addDays(m.exp, r.days); }
   db.alerts.forEach(a => { if (a.type === 'freeze' && a.memberId === r.memberId) { a.done = true; a.read = true; } });

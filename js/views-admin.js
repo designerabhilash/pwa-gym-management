@@ -80,7 +80,7 @@ function adminPlans() {
   const cards = db.plans.map(p => {
     const n = db.members.filter(m => m.planId === p.id).length, used = n || db.payments.some(x => x.planId === p.id);
     return `<section class="card"><div class="card-h"><h3>${esc(p.name)}</h3>${p.tag ? `<span class="pill info">${esc(p.tag)}</span>` : ''}</div>
-      <div class="row" style="align-items:baseline;gap:8px"><span class="num plan-price">${inr(p.price)}</span><span class="mute">for ${p.days} days</span></div>
+      <div class="row" style="align-items:baseline;gap:8px"><span class="num plan-price">${inr(p.price)}</span><span class="mute">for ${p.days} days</span><span class="pill ${planFreezes(p) ? 'ok' : 'mute'}" style="margin-left:auto">${planFreezes(p) ? 'Freeze allowed' : 'No freeze'}</span></div>
       <ul class="perks">${(p.perks || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li class="mute" style="list-style:none">No perks listed</li>'}</ul>
       <div class="row between wrap" style="margin-top:14px"><span class="sm mute">${n} members · ${inr(sumAmt(db.payments.filter(x => x.planId === p.id)))} collected</span>
         <span class="row"><button class="btn sm" data-act="plan-edit" data-id="${p.id}">Edit</button>${used || db.plans.length < 2 ? '' : `<button class="btn sm danger" data-act="plan-del" data-id="${p.id}">Delete</button>`}</span></div></section>`;
@@ -95,6 +95,7 @@ function planModal(id) {
     <div class="two"><div class="field"><label for="pp">Price in rupees</label><input id="pp" name="price" inputmode="numeric" value="${esc(p.price)}"></div>
     <div class="field"><label for="pd">Days of access</label><input id="pd" name="days" inputmode="numeric" value="${esc(p.days)}"></div></div>
     <div class="field"><label for="pt">Badge, optional</label><input id="pt" name="tag" maxlength="20" placeholder="Most picked" value="${esc(p.tag || '')}"></div>
+    <label class="row" style="margin:0 0 12px;align-items:flex-start"><input type="checkbox" name="freeze" value="1" ${planFreezes(id ? p : { days: 0 }) ? 'checked' : ''} style="width:20px;height:20px;margin-top:2px"><span class="sm">Members on this plan can request a freeze</span></label>
     <div class="field"><label for="pk">Perks, one on each line</label><textarea id="pk" name="perks">${esc((p.perks || []).join('\n'))}</textarea></div>
     <div class="field err" id="merr" role="alert"></div>
     <button class="btn primary block" type="submit">${id ? 'Save plan' : 'Add plan'}</button></form>`;
@@ -111,10 +112,11 @@ FORMS.plan = (f, d) => {
     if (p.name !== name) ch.push(`name ${p.name} to ${name}`);
     if (p.price !== price) ch.push(`price ${inr(p.price)} to ${inr(price)}`);
     if (p.days !== days) ch.push(`${p.days} to ${days} days`);
-    Object.assign(p, { name, price, days, tag: tag || undefined, perks });
+    if (planFreezes(p) !== !!d.freeze) ch.push(d.freeze ? 'freeze allowed' : 'freeze not allowed');
+    Object.assign(p, { name, price, days, tag: tag || undefined, perks, freeze: !!d.freeze });
     audit('Plan edited', `${name}${ch.length ? ': ' + ch.join(', ') : ''}`);
   } else {
-    db.plans.push({ id: 'p' + (++db.seq.id), name, price, days, tag: tag || undefined, perks });
+    db.plans.push({ id: 'p' + (++db.seq.id), name, price, days, tag: tag || undefined, perks, freeze: !!d.freeze });
     audit('Plan added', `${name} · ${inr(price)} for ${days} days`);
   }
   commit(); closeModal(); render(); toast('Plan saved');
@@ -359,7 +361,7 @@ function adminWebsite() {
   const c = siteCfg(), pipe = (a, k1, k2) => a.map(x => `${x[k1]} | ${x[k2] || ''}`).join('\n');
   return `<form class="card" data-form="site" novalidate style="max-width:680px">
     <div class="card-h"><h3>Public website</h3><button type="button" class="btn sm" data-act="go" data-to="website">View website</button></div>
-    <p class="sm mute" style="margin-bottom:12px">What visitors read before they enquire. Type {min_price}, {min_days}, {freeze_min}, {freeze_max}, {hours} or {phone} and the app fills in your live numbers.</p>
+    <p class="sm mute" style="margin-bottom:12px">What visitors read before they enquire. Type {min_price}, {min_days}, {freeze_min}, {freeze_max}, {freeze_plans}, {hours} or {phone} and the app fills in your live numbers.</p>
     <div class="field"><label>Brand colour</label><div class="swatches">${BRAND_COLORS.map(([hex, name]) => `<label class="sw"><input type="radio" name="accent" value="${hex}" ${hex === c.accent ? 'checked' : ''}><i style="background:${hex}"></i>${name}</label>`).join('')}</div></div>
     <label class="row" style="margin-bottom:8px"><input type="checkbox" name="annOn" ${c.announce.on ? 'checked' : ''} style="width:20px;height:20px"><span>Show the announcement bar</span></label>
     <div class="field"><label for="wann">Announcement</label><input id="wann" name="annText" maxlength="120" value="${esc(c.announce.text)}"></div>

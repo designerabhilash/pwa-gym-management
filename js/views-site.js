@@ -13,12 +13,12 @@ const siteDefaults = () => ({
     { t: 'Group classes', d: 'Bhangra, aerobics and functional training with our coaches.' },
     { t: 'QR entry', d: 'Open the pass on your phone. No cards to carry or lose.' },
     { t: 'Honest pricing', d: 'Pay by Google Pay, Paytm, cash or card. A receipt every time.' },
-    { t: 'Freeze when you travel', d: 'Pause your plan for up to {freeze_max} days.' }
+    { t: 'Freeze when you travel', d: '{freeze_plans} members can pause for up to {freeze_max} days.' }
   ],
   faqs: [
     { q: 'How much does membership cost?', a: 'Plans start at {min_price} for {min_days} days. Pay at the front desk by Google Pay, Paytm, cash or card.' },
     { q: 'I am new to the gym. Where do I begin?', a: 'Book a free first visit. A coach walks you through the floor and suggests a simple starting plan.' },
-    { q: 'Can I freeze my plan?', a: 'Yes, for {freeze_min} to {freeze_max} days. Send the request from the member app and the front desk approves it.' },
+    { q: 'Can I freeze my plan?', a: 'Yes, on the {freeze_plans} plans, for {freeze_min} to {freeze_max} days. Other plans cannot be frozen. Send the request from the member app and the front desk approves it.' },
     { q: 'What are the opening hours?', a: '{hours}.' },
     { q: 'Do you offer personal training?', a: 'Yes. Choose Personal training in the enquiry form or ask a coach at the front desk.' },
     { q: 'How does QR entry work?', a: 'Your phone shows a QR that changes every 30 seconds. Scan it at the gate. Green means welcome, yellow means your fee is due.' }
@@ -27,7 +27,7 @@ const siteDefaults = () => ({
 const siteCfg = () => ({ ...siteDefaults(), ...(db.site || {}), announce: { ...siteDefaults().announce, ...((db.site || {}).announce || {}) } });
 function siteFill(s) {
   const cheapest = db.plans.slice().sort((a, b) => a.price - b.price)[0], g = db.gym, c = siteCfg();
-  return String(s).replace(/\{(\w+)\}/g, (all, k) => ({ min_price: cheapest ? inr(cheapest.price) : '', min_days: cheapest ? cheapest.days : '', freeze_min: g.freezeMin, freeze_max: g.freezeMax, hours: c.hours, phone: g.phone, gym: g.name }[k] ?? all));
+  return String(s).replace(/\{(\w+)\}/g, (all, k) => ({ min_price: cheapest ? inr(cheapest.price) : '', min_days: cheapest ? cheapest.days : '', freeze_min: g.freezeMin, freeze_max: g.freezeMax, freeze_plans: freezePlanNames(), hours: c.hours, phone: g.phone, gym: g.name }[k] ?? all));
 }
 const mapsUrl = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 const interestOptions = () => ['Gym membership', 'Personal training', ...Array.from(new Set(db.classes.map(c => c.name)))];

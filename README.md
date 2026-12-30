@@ -35,6 +35,7 @@ A gym management app that runs in the browser and installs on a phone like a nor
 
 **Member app**
 - Rotating QR, attendance, payment history, freeze requests.
+- **Freeze is a perk of the long plans.** Only Half-yearly and Yearly members can request a freeze. Monthly and Quarterly members see a short note saying why, and the app also refuses the request on the owner's side. In **Admin > Plans** each plan has a "Members on this plan can request a freeze" tick, so you can change this. Plans saved before this change count as freeze-eligible when they run 180 days or more.
 - **Login is mobile number + PIN.** There is no SMS or OTP, so it costs nothing to run.
   1. When a member is added, the app creates a random 4 digit **temporary PIN**. The owner sees it in the member profile and on the payment receipt, and taps **Send login details on WhatsApp** (mobile number, PIN and app link in the message).
   2. At the first login the member must choose **their own PIN** (4 to 6 digits; 1234, 0000 and repeated digits are refused). The temporary PIN is deleted and only a salted PBKDF2 hash of the new PIN is kept. The owner cannot see it.

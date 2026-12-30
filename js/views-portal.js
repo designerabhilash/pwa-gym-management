@@ -111,8 +111,8 @@ function portalView() {
     <div class="item"><div class="grow"><div class="t">${esc(planOf(p.planId).name)} plan</div><div class="s">${fmtDY(ymd(new Date(p.t)))} · ${esc(payLabel(p.mode))} · ${esc(p.receipt)}</div></div><b class="num" style="font-size:20px">${inr(p.amount)}</b></div>`).join('') || '<div class="empty">No payments yet.</div>';
   const reqs = db.freezeReqs.filter(r => r.memberId === m.id).map(r => `
     <div class="item"><div class="grow"><div class="t">${r.days} days from ${fmtD(r.from)}</div><div class="s">${esc(r.reason)}</div></div><span class="pill ${r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'bad' : 'warn'}">${r.status}</span></div>`).join('');
-  const canFreeze = s.key === 'active' && !db.freezeReqs.some(r => r.memberId === m.id && r.status === 'pending');
-  const why = db.freezeReqs.some(r => r.memberId === m.id && r.status === 'pending') ? 'Your request is waiting for the front desk to approve it.'
+  const okPlan = planFreezes(plan), canFreeze = okPlan && s.key === 'active' && !db.freezeReqs.some(r => r.memberId === m.id && r.status === 'pending');
+  const why = !okPlan ? freezeWhy(m) : db.freezeReqs.some(r => r.memberId === m.id && r.status === 'pending') ? 'Your request is waiting for the front desk to approve it.'
     : s.key === 'frozen' ? `Your membership is frozen until ${fmtDY(s.until)}.` : 'Only active memberships can be frozen. Pay the pending fee first.';
   const opts = [7, 10, 15, 30].filter(d => d >= db.gym.freezeMin && d <= db.gym.freezeMax).map(d => `<option value="${d}">${d} days</option>`).join('');
   const left = s.left, rem = reminderFor(m), gp = String(db.gym.phone || '').replace(/\D/g, '').slice(-10);
@@ -138,7 +138,7 @@ function portalView() {
       <p class="sm mute" style="margin-top:10px">Next fee: ${inr(plan.price)} for the ${esc(plan.name)} plan. Pay at the front desk by Google Pay, Paytm, cash or card.</p></section>
     <section class="card"><div class="tile-row" style="margin-bottom:8px"><span class="tile-ic">${IC.card}</span><h3 class="grow">Payment history</h3></div><div class="list">${pays}</div></section>
     <section class="card"><div class="tile-row"><span class="tile-ic">${IC.card}</span><div class="grow"><h3>App login PIN</h3><div class="sm mute">${m.pinHash ? 'Your own PIN is set' : 'Using the temporary PIN'}</div></div><button class="btn sm" data-act="pin-change">Change PIN</button></div></section>
-    <section class="card"><div class="tile-row" style="margin-bottom:12px"><span class="tile-ic">${IC.snow}</span><div class="grow"><h3>Freeze request</h3><div class="sm mute">${db.gym.freezeMin} to ${db.gym.freezeMax} days. Your expiry date moves forward.</div></div></div>
+    <section class="card"><div class="tile-row" style="margin-bottom:12px"><span class="tile-ic">${IC.snow}</span><div class="grow"><h3>Freeze request</h3><div class="sm mute">${okPlan ? `${db.gym.freezeMin} to ${db.gym.freezeMax} days. Your expiry date moves forward.` : `Only on ${esc(freezePlanNames())} plans.`}</div></div></div>
       ${canFreeze ? `<form data-form="freeze" data-id="${m.id}" novalidate>
         <div class="field"><label for="fzfrom">Start date</label><input type="date" id="fzfrom" name="from" min="${T}" value="${addDays(T, 2)}"></div>
         <div class="field"><label for="fzdays">For</label><select id="fzdays" name="days">${opts}</select></div>

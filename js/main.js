@@ -179,7 +179,7 @@ INPUT.memq = el => { ui.q = el.value; $('#memlist').innerHTML = memberRows(); };
 ACT['lead-filter'] = el => { ui.leadFilter = el.dataset.f; render(); };
 ACT['lead-convert'] = el => openModal(addMemberModal(db.leads.find(l => l.id === el.dataset.id)));
 CHANGE.leadstatus = el => { db.leads.find(l => l.id === el.dataset.id).status = el.value; commit(); render(); };
-ACT['fz-yes'] = el => { decideFreeze(el.dataset.id, true); render(); toast('Freeze approved. Expiry date moved forward.'); };
+ACT['fz-yes'] = el => { const r = db.freezeReqs.find(x => x.id === el.dataset.id), m = r && memberOf(r.memberId); if (m && !planFreezes(planOf(m.planId))) return toast(freezeWhy(m), true); decideFreeze(el.dataset.id, true); render(); toast('Freeze approved. Expiry date moved forward.'); };
 ACT['fz-no'] = el => { decideFreeze(el.dataset.id, false); render(); toast('Freeze request rejected'); };
 ACT.bell = () => openModal(alertsModal());
 ACT['alerts-read'] = () => { db.alerts.forEach(a => { a.read = true; }); save(); closeModal(); chrome(); };
