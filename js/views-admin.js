@@ -290,7 +290,7 @@ CHANGE.restore = el => {
 };
 ACT['restore-yes'] = () => {
   const d = ui.pending; ui.pending = null; if (!d || backupError(d)) return closeModal();
-  delete d.exportedAt; delete d.owner; db = d; ensureNotes(); db.audit = db.audit || []; audit('Backup restored', `${db.members.length} members`);
+  delete d.exportedAt; delete d.owner; db = d; ensureNotes(); ensurePins(); db.audit = db.audit || []; audit('Backup restored', `${db.members.length} members`);
   commit(); closeModal(); ui.gate.sel = db.members[0].id; render(); toast('Backup restored');
 };
 FORMS.chpw = async (f, d) => {

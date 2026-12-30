@@ -185,7 +185,7 @@ ACT.bell = () => openModal(alertsModal());
 ACT['alerts-read'] = () => { db.alerts.forEach(a => { a.read = true; }); save(); closeModal(); chrome(); };
 ACT['alert-go'] = el => {
   const t = el.dataset.type, id = el.dataset.id;
-  if (t === 'digest' || t === 'claim') { closeModal(); go('fees'); } else if (t === 'fee') openModal(feeModal(id)); else if (t === 'share') openModal(memberModal(id));
+  if (t === 'digest' || t === 'claim') { closeModal(); go('fees'); } else if (t === 'fee') openModal(feeModal(id)); else if (t === 'share' || t === 'pin') openModal(memberModal(id));
   else { closeModal(); go(t === 'freeze' ? 'requests' : 'leads'); }
 };
 /* WhatsApp: the app opens the chat with the message ready. Sending is one tap by the person on their own phone. */
@@ -219,7 +219,7 @@ ACT['owner-out'] = el => { logEv({ memberId: el.dataset.id, kind: 'out', result:
 
 /* member app */
 ACT['portal-pick'] = el => { ui.portal = el.dataset.id; render(); };
-ACT['portal-out'] = () => { ui.portal = null; render(); };
+ACT['portal-out'] = () => { ui.portal = null; ui.setPin = null; ui.forgot = false; ui.forgotDone = null; render(); };
 ACT['banner-x'] = () => { const b = $('#scanbanner'); if (b) b.remove(); };
 ACT.copytok = () => {
   const t = $('#qrbox')?.dataset.tok || '';
@@ -231,12 +231,6 @@ ACT['portal-scan'] = () => {
   const t = tokenFor(m); ui.gate.token = t; ui.route = 'gate'; ui.lastDesk = 'gate';
   try { location.hash = 'gate'; } catch (e) { }
   doScan(t); window.scrollTo(0, 0);
-};
-FORMS.plogin = (f, d) => {
-  const m = db.members.find(x => x.phone === d.phone);
-  if (!m) return void ($('#lerr').textContent = 'No member with this number. Use a sample member below.');
-  if (d.otp !== '1234') return void ($('#lerr').textContent = 'Wrong OTP. The demo OTP is 1234.');
-  ui.portal = m.id; render();
 };
 FORMS.freeze = (f, d) => {
   const m = memberOf(f.dataset.id), err = freezeError(m, d.from, +d.days);
@@ -287,7 +281,7 @@ ACT['reset-yes'] = () => { resetDemo(); Object.assign(ui, { portal: null, q: '',
 function start(saved) {
   db = loadDb(saved);
   ui.gate.sel = db.members[0].id;
-  ensureNotes(); syncFeeAlerts(); syncReminders(); save(); restoreSession();
+  ensureNotes(); ensurePins(); syncFeeAlerts(); syncReminders(); save(); restoreSession();
   try { window.claude?.hot?.snapshot(() => ({ db })); } catch (e) { }
   const h = location.hash.slice(1); ui.route = ROUTES[h] ? h : 'start'; if (DESK.includes(ui.route)) ui.lastDesk = ui.route;
   render();

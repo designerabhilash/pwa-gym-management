@@ -148,6 +148,7 @@ function receiptModal(p) {
     <div class="item"><div class="grow s">Date</div><b>${fmtDY(ymd(new Date(p.t)))}, ${fmtT(p.t)}</b></div>
     <div class="item"><div class="grow s">Valid till</div><b>${fmtDY(m.exp)}</b></div>
   </div>
+  ${m.pin0 ? `<div class="note" style="margin-top:14px"><b>Member app login</b><div class="xs" style="margin:4px 0 8px">Mobile ${esc(m.phone)} · temporary PIN <b>${esc(m.pin0)}</b></div><button class="btn sm" data-act="pin-send" data-id="${m.id}">Send login details on WhatsApp</button></div>` : ''}
   <div class="row wrap" style="margin-top:16px"><a class="btn primary" href="${waLink(m.phone, msg)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn" data-act="close">Done</button></div>`;
 }
 
@@ -180,6 +181,7 @@ function memberModal(id) {
     <button class="btn sm" data-act="renew-qr" data-id="${m.id}">Reset QR</button>
     <button class="btn sm ${m.blocked ? '' : 'danger'}" data-act="block" data-id="${m.id}">${m.blocked ? 'Unblock entry' : 'Block entry'}</button></div>
   <div class="note" style="text-align:center;margin-bottom:16px"><div class="qrbox" style="width:170px;padding:9px;margin-bottom:8px">${qrSvg(passToken(m))}</div><b>Printed pass</b><div class="xs">Works for entry and exit. Send it on WhatsApp or print it on a card.</div><button class="btn sm" style="margin-top:8px" data-act="copypass" data-id="${m.id}">Copy pass code</button></div>
+  ${appLoginBlock(m)}
   <h4 style="margin-bottom:6px">Recent visits</h4><div class="list" style="margin-bottom:14px">${visits}</div>
   <h4 style="margin-bottom:6px">Payments</h4><div class="list">${pays}</div>`;
 }
@@ -226,8 +228,8 @@ function requestsView() {
 /* ---------- alerts ---------- */
 function alertsModal() {
   const rows = db.alerts.filter(a => !a.done).slice(0, 14).map(a => {
-    const go = { fee: ['fee-modal', 'Collect'], share: ['member-open', 'View member'], freeze: ['go-requests', 'Review'], lead: ['go-leads', 'Open'], digest: ['go-fees', 'Open reminders'], claim: ['go-fees', 'Confirm'] }[a.type];
-    return `<div class="item" style="align-items:flex-start"><span class="log-dot ${a.type === 'share' ? 'red' : a.type === 'fee' || a.type === 'digest' || a.type === 'claim' ? 'yellow' : ''}" style="margin-top:6px;${a.read ? 'opacity:.35' : ''}"></span><div class="grow"><div class="t" style="white-space:normal">${esc(a.title)}</div><div class="s" style="white-space:normal">${esc(a.body)} · ${ago(a.t)}</div></div><button class="btn sm" data-act="alert-go" data-type="${a.type}" data-id="${a.memberId || ''}">${go[1]}</button></div>`;
+    const go = { fee: ['fee-modal', 'Collect'], share: ['member-open', 'View member'], pin: ['member-open', 'Reset PIN'], freeze: ['go-requests', 'Review'], lead: ['go-leads', 'Open'], digest: ['go-fees', 'Open reminders'], claim: ['go-fees', 'Confirm'] }[a.type];
+    return `<div class="item" style="align-items:flex-start"><span class="log-dot ${a.type === 'share' ? 'red' : a.type === 'pin' || a.type === 'fee' || a.type === 'digest' || a.type === 'claim' ? 'yellow' : ''}" style="margin-top:6px;${a.read ? 'opacity:.35' : ''}"></span><div class="grow"><div class="t" style="white-space:normal">${esc(a.title)}</div><div class="s" style="white-space:normal">${esc(a.body)} · ${ago(a.t)}</div></div><button class="btn sm" data-act="alert-go" data-type="${a.type}" data-id="${a.memberId || ''}">${go[1]}</button></div>`;
   }).join('') || '<div class="empty">No alerts. All clear.</div>';
   return `<div class="mh"><div><h2>Alerts</h2><div class="mute sm">Fee reminders, card sharing, freeze requests and new leads</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="list">${rows}</div><div class="row" style="margin-top:14px"><button class="btn sm" data-act="alerts-read">Mark all as read</button></div>`;

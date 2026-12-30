@@ -42,21 +42,54 @@ function payCard(m, plan, s, rem) {
       <div class="field err" id="claimerr" role="alert"></div><button class="btn block" type="submit">I have paid</button></form></section>`;
 }
 function portalLogin() {
+  if (ui.setPin && memberOf(ui.setPin)) return portalSetPin();
+  if (ui.forgot) return portalForgot();
   const names = ['Aman Verma', 'Rohit Yadav', 'Simran Kaur', 'Neha Gupta', 'Vikram Chauhan', 'Anjali Mehta'];
-  const rows = names.map(n => db.members.find(m => m.name === n)).filter(Boolean).map(m => `
-    <button class="item" data-act="portal-pick" data-id="${m.id}">${avatar(m.name)}<div class="grow"><div class="t">${esc(m.name)}</div><div class="s">${esc(m.phone)}</div></div>${statusPill(m)}</button>`).join('');
+  const demo = demoPins();
+  const rows = demo ? names.map(n => db.members.find(m => m.name === n)).filter(Boolean).map(m => `
+    <button class="item" data-act="portal-pick" data-id="${m.id}">${avatar(m.name)}<div class="grow"><div class="t">${esc(m.name)}</div><div class="s">${esc(m.phone)}</div></div>${statusPill(m)}</button>`).join('') : '';
   return `<div class="phone">
     <div class="card"><h2>Member app</h2><p class="mute" style="margin:6px 0 14px">Your gate pass, attendance, fee date and freeze requests in one place.</p>
       <form data-form="plogin" novalidate>
-        <div class="field"><label for="lphone">Mobile number</label><input id="lphone" name="phone" inputmode="numeric" maxlength="10" placeholder="9800010100"></div>
-        <div class="field"><label for="lotp">OTP</label><input id="lotp" name="otp" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+        <div class="field"><label for="lphone">Mobile number</label><input id="lphone" name="phone" inputmode="numeric" autocomplete="username" maxlength="10" placeholder="10 digit number given to the gym"></div>
+        <div class="field"><label for="lpin">PIN</label><input id="lpin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="4 to 6 digits"></div>
         <div class="field err" id="lerr" role="alert"></div>
         <button class="btn primary block" type="submit">Log in</button>
-        <p class="xs mute" style="margin-top:8px">Demo OTP is always 1234.</p>
+        <p style="margin-top:10px;text-align:center"><button class="linkbtn" type="button" data-act="pin-forgot">Forgot PIN?</button></p>
       </form></div>
-    <div class="card"><h3 class="card-h">Or pick a sample member</h3><div class="list">${rows}</div></div></div>`;
+    <section class="card"><h3 class="card-h">Which PIN do I use?</h3>
+      <ol class="help"><li>Your login is the <b>mobile number</b> you gave the gym when you joined.</li>
+      <li>The gym sends you a <b>temporary PIN</b> on WhatsApp. You can also ask for it at the front desk.</li>
+      <li>The first time you log in, you choose <b>your own PIN</b> (4 to 6 digits). Use that PIN from then on.</li>
+      <li>Forgot it? Tap <b>Forgot PIN?</b>. The gym resets it and sends a new temporary PIN.</li></ol>
+      <p class="xs mute" style="margin-top:8px">No SMS or OTP is used, so there is nothing to wait for.</p></section>
+    ${demo ? `<div class="card"><h3 class="card-h">Try the demo</h3><p class="xs mute" style="margin:-4px 0 10px">Sample members have the temporary PIN <b>1234</b>. Or tap a name to skip login.</p><div class="list">${rows}</div></div>` : ''}</div>`;
+}
+function portalSetPin() {
+  const m = memberOf(ui.setPin);
+  return `<div class="phone"><div class="card"><h2>Choose your own PIN</h2><p class="mute" style="margin:6px 0 14px">Hi ${esc(first(m.name))}. The temporary PIN was only for the first login. Pick a PIN only you know.</p>
+    <form data-form="psetpin" novalidate>
+      <div class="field"><label for="spin">New PIN</label><input id="spin" name="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="4 to 6 digits"></div>
+      <div class="field"><label for="spin2">Confirm PIN</label><input id="spin2" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"></div>
+      <div class="field err" id="perr" role="alert"></div>
+      <button class="btn primary block" type="submit">Save PIN and continue</button>
+      <p style="margin-top:10px;text-align:center"><button class="linkbtn" type="button" data-act="pin-back">Cancel</button></p></form></div></div>`;
+}
+function portalForgot() {
+  const gp = String(db.gym.phone || '').replace(/\D/g, '').slice(-10), ph = ui.forgotDone;
+  const wa = gp.length === 10 ? `<a class="btn block" target="_blank" rel="noopener" href="${waLink(gp, `Hi, I forgot my PIN for the ${db.gym.name} member app.${ph ? ' My mobile number is ' + ph + '.' : ''} Please send me a new temporary PIN.`)}">Ask the front desk on WhatsApp</a>` : '';
+  return `<div class="phone"><div class="card"><h2>Forgot your PIN?</h2>
+    ${ph ? `<div class="note" style="margin:12px 0">If ${esc(ph)} is a member number, the front desk has been told. They will send you a new temporary PIN on WhatsApp. For a faster reply, message them yourself.</div>${wa}`
+      : `<p class="mute" style="margin:6px 0 14px">The gym resets your PIN and sends you a new temporary PIN. You then choose your own again.</p>
+      <form data-form="pforgot" novalidate>
+        <div class="field"><label for="fphone">Mobile number</label><input id="fphone" name="phone" inputmode="numeric" maxlength="10" placeholder="Number you gave the gym"></div>
+        <div class="field err" id="ferr" role="alert"></div>
+        <button class="btn primary block" type="submit">Tell the front desk</button></form>
+        <div style="margin-top:10px">${wa}</div>`}
+    <p style="margin-top:12px;text-align:center"><button class="linkbtn" type="button" data-act="pin-back">Back to login</button></p></div></div>`;
 }
 function portalView() {
+  if (ui.setPin && memberOf(ui.setPin)) return portalSetPin();
   const m = ui.portal && memberOf(ui.portal);
   if (!m) { ui.portal = null; return portalLogin(); }
   const s = statusOf(m), plan = planOf(m.planId), since = insideSince(m);
@@ -85,7 +118,7 @@ function portalView() {
   const left = s.left, rem = reminderFor(m), gp = String(db.gym.phone || '').replace(/\D/g, '').slice(-10);
   const remCard = rem ? `<section class="card remcard ${rem.stage === 'overdue' ? 'bad' : rem.stage === 'today' ? 'warn' : 'info'}" aria-label="Fee reminder"><div class="row between"><h3>${esc(reminderTitle(rem))}</h3><b class="num" style="font-size:24px">${inr(pendingAmount(m))}</b></div><p class="sm" style="margin:6px 0 12px">${esc(reminderText(m, rem, true))}</p>${gp.length === 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLink(gp, `Hi, this is ${m.name}. I would like to renew my ${plan.name} membership.`)}">Ask about renewal on WhatsApp</a>` : ''}</section>` : '';
   return `<div class="phone">
-    <div class="row">${avatar(m.name, 'lg')}<div class="grow"><h2>Hi, ${esc(first(m.name))}</h2><div class="mute sm">${esc(plan.name)} plan · ${esc(db.gym.name)}</div></div><button class="linkbtn" data-act="portal-out">Switch member</button></div>
+    <div class="row">${avatar(m.name, 'lg')}<div class="grow"><h2>Hi, ${esc(first(m.name))}</h2><div class="mute sm">${esc(plan.name)} plan · ${esc(db.gym.name)}</div></div><button class="linkbtn" data-act="portal-out">Log out</button></div>
     ${remCard}
     ${payCard(m, plan, s, rem)}
     <section class="card qrcard" aria-label="Gate pass">
@@ -104,6 +137,7 @@ function portalView() {
     <section class="card"><div class="tile-row"><span class="tile-ic">${IC.clock}</span><div class="grow"><h3>Fee date</h3><div class="sm mute">${s.key === 'active' ? (left === 0 ? 'Expires today' : left + ' days left') : s.label}</div></div><div class="num" style="font-size:30px">${fmtD(m.exp)}</div></div>
       <p class="sm mute" style="margin-top:10px">Next fee: ${inr(plan.price)} for the ${esc(plan.name)} plan. Pay at the front desk by Google Pay, Paytm, cash or card.</p></section>
     <section class="card"><div class="tile-row" style="margin-bottom:8px"><span class="tile-ic">${IC.card}</span><h3 class="grow">Payment history</h3></div><div class="list">${pays}</div></section>
+    <section class="card"><div class="tile-row"><span class="tile-ic">${IC.card}</span><div class="grow"><h3>App login PIN</h3><div class="sm mute">${m.pinHash ? 'Your own PIN is set' : 'Using the temporary PIN'}</div></div><button class="btn sm" data-act="pin-change">Change PIN</button></div></section>
     <section class="card"><div class="tile-row" style="margin-bottom:12px"><span class="tile-ic">${IC.snow}</span><div class="grow"><h3>Freeze request</h3><div class="sm mute">${db.gym.freezeMin} to ${db.gym.freezeMax} days. Your expiry date moves forward.</div></div></div>
       ${canFreeze ? `<form data-form="freeze" data-id="${m.id}" novalidate>
         <div class="field"><label for="fzfrom">Start date</label><input type="date" id="fzfrom" name="from" min="${T}" value="${addDays(T, 2)}"></div>

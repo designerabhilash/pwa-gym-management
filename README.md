@@ -35,7 +35,13 @@ A gym management app that runs in the browser and installs on a phone like a nor
 
 **Member app**
 - Rotating QR, attendance, payment history, freeze requests.
-- Demo sign-in code: `1234`.
+- **Login is mobile number + PIN.** There is no SMS or OTP, so it costs nothing to run.
+  1. When a member is added, the app creates a random 4 digit **temporary PIN**. The owner sees it in the member profile and on the payment receipt, and taps **Send login details on WhatsApp** (mobile number, PIN and app link in the message).
+  2. At the first login the member must choose **their own PIN** (4 to 6 digits; 1234, 0000 and repeated digits are refused). The temporary PIN is deleted and only a salted PBKDF2 hash of the new PIN is kept. The owner cannot see it.
+  3. Members can **Change PIN** in the Member app.
+  4. **Forgot PIN?** tells the front desk (a "PIN reset asked" alert for the owner) and offers a WhatsApp message to the gym. The owner taps **Reset PIN** in the member profile, which creates a new temporary PIN to send.
+  5. Five wrong tries lock the login for 30 seconds. The "wrong number" and "wrong PIN" messages are the same, so nobody can find out who is a member.
+- Demo data: sample members have the temporary PIN `1234`. The demo shortcut list disappears once those PINs are changed.
 
 **Gym website**
 - Hero, live stats, class timetable, plans, coaches, FAQ, location, and a membership enquiry form that creates a lead for the owner.
@@ -120,7 +126,8 @@ It is plain HTML, CSS and JavaScript. There is no framework and no build step.
 - **The app cannot see money arrive.** It has no link to Google Pay, Paytm or the bank, so a person confirms each QR payment after checking their own UPI app. Automatic matching needs a payment gateway or bank API.
 - **No real messaging or payments.** WhatsApp buttons open a chat with the message ready, and a person taps Send. Nothing is sent automatically. Automatic reminders and confirmations need the WhatsApp Business API, for example through the n8n workflow. Payments are recorded by hand and not checked against Google Pay or Paytm.
 - **Member notifications stay on the device.** The Member app only shows them live when it runs in the same browser as the gate. On a separate phone they need the shared database from the roadmap.
-- **Backups hold member QR secrets.** Keep backup files private.
+- **The "Forgot PIN?" alert reaches the owner only when both use the same browser.** On a separate phone the WhatsApp button is the real route until the shared database is built.
+- **Backups hold member QR secrets and temporary PINs.** Keep backup files private.
 
 ## Roadmap
 

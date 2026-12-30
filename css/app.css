@@ -297,8 +297,8 @@ body[data-app="member"] .brand i{background:#fff}body[data-app="member"] .brand 
 .site-cta .btn{box-shadow:0 6px 22px rgba(15,22,38,.28);min-height:48px;padding-inline:22px}
 .site-cta .btn:first-child{flex:1;max-width:340px}
 .swatches{display:flex;flex-wrap:wrap;gap:10px}
-.sw{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--soft);cursor:pointer;min-height:44px}
-.sw input{position:absolute;opacity:0;pointer-events:none}.sw i{width:22px;height:22px;border-radius:7px;display:block}
+.sw{position:relative;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--soft);cursor:pointer;min-height:44px}
+.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}.sw i{width:22px;height:22px;border-radius:7px;display:block}
 .sw:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
 .sw:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 .site-hero>*{position:relative;z-index:1}
@@ -322,6 +322,14 @@ body[data-app="member"] .brand i{background:#fff}body[data-app="member"] .brand 
 .payqrimg{width:min(240px,70vw);margin:0 auto;background:#fff;padding:12px;border-radius:16px;border:1px solid var(--line)}
 .payqrimg svg{display:block;width:100%;height:auto}
 .paycard{border-left:6px solid var(--accent)}
+
+/* iPhone: no focus-zoom (inputs must be >=16px), no double-tap zoom, no sideways drift */
+@media (max-width:820px){input,select,textarea,.field input,.field select,.field textarea{font-size:16px}}
+a,button,input,select,textarea,label,summary,[data-act],[role=button],.chip,.btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html,body{max-width:100%;overflow-x:clip}
+
+.pinbig{font-family:var(--font-d);font-size:34px;letter-spacing:.3em;font-weight:700;margin:2px 0 10px;padding-left:.3em}
+.help{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px}
 
 /* ---------- installed app: safe areas and update bar ---------- */
 .top{padding-top:env(safe-area-inset-top)}

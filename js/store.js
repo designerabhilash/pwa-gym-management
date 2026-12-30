@@ -32,7 +32,7 @@ function seed() {
     return {
       id: 'M' + String(i + 1).padStart(3, '0'), name: s[0], gender: s[1], phone: '98000' + String(10100 + i * 7),
       planId: plan.id, exp, joined: addDays(exp, -plan.days * (1 + Math.floor(R() * 3)) + 1),
-      secret: Math.floor(R() * 1e9).toString(36) + i, qrVer: 1, blocked: false, freeze: null, _p: 0.45 + R() * 0.4
+      secret: Math.floor(R() * 1e9).toString(36) + i, qrVer: 1, blocked: false, freeze: null, pin0: '1234', _p: 0.45 + R() * 0.4
     };
   });
   members[6].freeze = { from: addDays(T, -2), to: addDays(T, 13), days: 15 };
@@ -382,7 +382,7 @@ function collectFee({ memberId, planId, amount, mode, ref, src, claim }) {
 }
 function addMember({ name, phone, gender, planId, mode, amount, ref }) {
   const T = todayStr(), plan = planOf(planId);
-  const m = { id: 'M' + String(++db.seq.member).padStart(3, '0'), name, gender, phone, planId, exp: addDays(T, -1), joined: T, secret: Math.random().toString(36).slice(2, 10), qrVer: 1, blocked: false, freeze: null };
+  const m = { id: 'M' + String(++db.seq.member).padStart(3, '0'), name, gender, phone, planId, exp: addDays(T, -1), joined: T, secret: Math.random().toString(36).slice(2, 10), qrVer: 1, blocked: false, freeze: null, pin0: randPin() };
   db.members.push(m);
   const p = collectFee({ memberId: m.id, planId, amount: amount ?? plan.price, mode, ref });
   audit('Member added', `${name} · ${plan.name}`); save();
