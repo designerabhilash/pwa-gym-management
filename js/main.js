@@ -275,21 +275,22 @@ ACT['guide-go'] = el => {
   else go(g.to);
 };
 ACT.reset = () => openModal(`<div class="mh"><h2>Reset demo data?</h2><button class="x" data-act="close" aria-label="Close">×</button></div><p class="mute" style="margin-bottom:16px">This brings back the original sample members, payments and leads. Changes you made are removed.</p><div class="row"><button class="btn primary grow" data-act="reset-yes">Reset</button><button class="btn grow" data-act="close">Cancel</button></div>`);
-ACT['reset-yes'] = () => { resetDemo(); Object.assign(ui, { portal: null, q: '', filter: 'all', leadFilter: 'all', trialDone: null }); ui.gate = { mode: 'in', last: null, sel: db.members[0].id, token: '' }; closeModal(); go('start'); toast('Demo data reset'); };
+ACT['reset-yes'] = () => { resetDemo(); Object.assign(ui, { portal: null, q: '', filter: 'all', leadFilter: 'all', trialDone: null }); ui.gate = { mode: 'in', last: null, sel: (db.members[0] || {}).id || '', token: '' }; closeModal(); go('start'); toast('Demo data reset'); };
 
 /* ---------- start ---------- */
-function start(saved) {
-  db = loadDb(saved);
-  ui.gate.sel = db.members[0].id;
-  ensureNotes(); ensurePins(); syncFeeAlerts(); syncReminders(); save(); restoreSession();
+async function start(saved) {
+  if (CLOUD) { installCloud(); await cloudBoot(); }
+  else { db = loadDb(saved); ensureNotes(); ensurePins(); syncFeeAlerts(); syncReminders(); save(); restoreSession(); }
+  ui.gate.sel = (db.members[0] || {}).id || '';
+  if (CLOUD && cloud.gym) { ensureNotes(); ensurePins(); }
   try { window.claude?.hot?.snapshot(() => ({ db })); } catch (e) { }
-  const h = location.hash.slice(1); ui.route = ROUTES[h] ? h : 'start'; if (DESK.includes(ui.route)) ui.lastDesk = ui.route;
+  const h = location.hash.slice(1); ui.route = ROUTES[h] ? h : (CLOUD && cloud.mem ? 'portal' : (ui.route === 'owner' ? 'owner' : 'start')); if (DESK.includes(ui.route)) ui.lastDesk = ui.route;
   render();
   setInterval(tickPortal, 1000);
   setInterval(() => { if (ui.session && !signedIn()) { render(); toast('Your session ended. Sign in again.'); } }, 20000);
-  setInterval(() => { const a = syncFeeAlerts(), b = syncReminders(); if (a || b) { save(); chrome(); if (a && signedIn()) toast('New fee alert. Open the bell to see it.'); } }, 60000);
-  /* member phone and gate phone in two tabs or windows of the same browser stay in step */
-  window.addEventListener('storage', e => {
+  setInterval(() => { if (CLOUD && !cloud.gym) return; const a = syncFeeAlerts(), b = syncReminders(); if (a || b) { save(); chrome(); if (a && signedIn()) toast('New fee alert. Open the bell to see it.'); } }, 60000);
+  /* member phone and gate phone in two tabs or windows of the same browser stay in step (offline demo only) */
+  if (!CLOUD) window.addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return;
     try {
       const d = JSON.parse(e.newValue); if (!d || d.v !== 1) return; db = d;

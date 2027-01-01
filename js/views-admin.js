@@ -293,7 +293,7 @@ CHANGE.restore = el => {
 ACT['restore-yes'] = () => {
   const d = ui.pending; ui.pending = null; if (!d || backupError(d)) return closeModal();
   delete d.exportedAt; delete d.owner; db = d; ensureNotes(); ensurePins(); db.audit = db.audit || []; audit('Backup restored', `${db.members.length} members`);
-  commit(); closeModal(); ui.gate.sel = db.members[0].id; render(); toast('Backup restored');
+  commit(); closeModal(); ui.gate.sel = (db.members[0] || {}).id || ''; render(); toast('Backup restored');
 };
 FORMS.chpw = async (f, d) => {
   const a = acc(), err = t => fail('cerr', t);
@@ -411,7 +411,7 @@ ACT['site-reset-yes'] = () => { delete db.site; audit('Website restored to start
 function adminPayQr() {
   const c = payCfg() || {}, img = ui.payImg !== undefined ? ui.payImg : c.img, T = todayStr(), mon = T.slice(0, 7);
   const qp = db.payments.filter(p => viaQr(p) && ymd(new Date(p.t)).startsWith(mon)), withRef = qp.filter(p => p.ref).length;
-  const sampleM = db.members[0], plan = planOf(sampleM.planId);
+  const sampleM = db.members[0] || { id: 'M000', name: 'Member', phone: '', planId: (db.plans[0] || {}).id }, plan = planOf(sampleM.planId) || db.plans[0] || { name: 'Plan', price: 0, days: 30 };
   const prev = c.upi ? `<div class="payqrimg">${qrSvg(upiUrl(plan.price, payNote(sampleM, plan)))}</div><p class="xs mute" style="text-align:center;margin-top:6px">What a member sees: ${inr(plan.price)} for the ${esc(plan.name)} plan</p>` : '<div class="empty">Attach your QR to see the member view.</div>';
   const rc = ui.recon;
   const recon = rc ? `<div class="chips" style="margin:12px 0"><span class="pill ok">${rc.rows.filter(r => r.s === 'ok').length} found</span><span class="pill bad">${rc.rows.filter(r => r.s === 'miss').length} not found</span><span class="pill warn">${rc.rows.filter(r => r.s === 'noref').length} no reference</span></div>

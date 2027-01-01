@@ -4,7 +4,7 @@
    A live gym needs sign-in checked by a server. */
 const ACC_KEY = 'pulse-gym-owner-v1', SES_KEY = 'pulse-gym-session';
 let ACC;
-const acc = () => { if (ACC === undefined) { try { ACC = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); } catch (e) { ACC = null; } } return ACC; };
+const acc = () => { if (CLOUD) return typeof cloudAcc === 'function' ? cloudAcc() : null; if (ACC === undefined) { try { ACC = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); } catch (e) { ACC = null; } } return ACC; };
 const saveAcc = a => { ACC = a; try { a ? localStorage.setItem(ACC_KEY, JSON.stringify(a)) : localStorage.removeItem(ACC_KEY); } catch (e) { /* kept in memory only */ } };
 const KEEP_KEY = 'pulse-gym-keep-v1', KEEP_DAYS = 30, KEEP_MS = KEEP_DAYS * 864e5;
 /* A session lasts until the owner signs out. With "Keep me signed in" (the default) it survives closing the app and
@@ -155,7 +155,7 @@ ACT['auth-restore-yes'] = () => {
   const d = ui.pending; ui.pending = null; if (!d || acc() || backupError(d) || !d.owner) return closeModal();
   const o = d.owner; delete d.owner; delete d.exportedAt;
   saveAcc({ name: o.name, email: o.email, gym: o.gym, salt: o.salt, hash: o.hash, rsalt: o.rsalt, rhash: o.rhash, created: o.created || Date.now() });
-  db = d; ensureNotes(); ensurePins(); db.audit = db.audit || []; audit('Backup restored on a new device', o.email); commit(); ui.authTab = 'in'; ui.gate.sel = db.members[0].id; closeModal(); render(); toast('Restored. Sign in with the owner password.');
+  db = d; ensureNotes(); ensurePins(); db.audit = db.audit || []; audit('Backup restored on a new device', o.email); commit(); ui.authTab = 'in'; ui.gate.sel = (db.members[0] || {}).id || ''; closeModal(); render(); toast('Restored. Sign in with the owner password.');
 };
 
 /* ================= Member app login: mobile number + PIN =================
@@ -164,11 +164,11 @@ ACT['auth-restore-yes'] = () => {
 const MPIN_LOCK = 30000;
 const trivialPin = p => /^(\d)\1+$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p) || ['1212', '2580', '0852', '1122', '2000', '1004'].includes(p);
 function randPin() { let p; do { p = String(Array.from(rnd(4), b => b % 10).join('')); } while (trivialPin(p)); return p; }
-function ensurePins() { let n = 0; for (const m of db.members) if (!m.pinHash && !m.pin0) { m.pin0 = randPin(); n++; } return n; }
+function ensurePins() { let n = 0; for (const m of db.members) if (!m.pinHash && !m.pin0) { m.pin0 = randPin(); m.pinEpoch = (m.pinEpoch || 0) + 1; n++; } return n; }
 const memberByPhone = ph => db.members.find(x => x.phone === ph);
 const demoPins = () => db.members.some(m => m.pin0 === '1234');
-const appLink = () => { try { return location.origin + location.pathname; } catch (e) { return ''; } };
-const loginText = m => `Hi ${first(m.name)}, welcome to ${db.gym.name}!\nOpen your member app: ${appLink()}\nMobile number: ${m.phone}\nTemporary PIN: ${m.pin0}\nYou will be asked to choose your own PIN the first time you log in. Please do not share your PIN with anyone.`;
+const appLink = () => { try { const c = CLOUD && cloud.gym ? cloud.gym.code : ''; return location.origin + location.pathname + (c ? '?g=' + c + '#portal' : ''); } catch (e) { return ''; } };
+const loginText = m => `Hi ${first(m.name)}, welcome to ${db.gym.name}!\nOpen your member app: ${appLink()}\n${CLOUD && cloud.gym ? 'Gym code: ' + cloud.gym.code + '\n' : ''}Mobile number: ${m.phone}\nTemporary PIN: ${m.pin0}\nYou will be asked to choose your own PIN the first time you log in. Please do not share your PIN with anyone.`;
 function pinProblem(p, p2, old) {
   if (!/^\d{4,6}$/.test(p || '')) return 'Use 4 to 6 digits for the PIN.';
   if (trivialPin(p)) return 'That PIN is too easy to guess. Avoid 1234, 0000 or repeated digits.';
@@ -240,7 +240,7 @@ ACT['pin-change'] = () => openModal(`<div class="mh"><div><h2>Change PIN</h2><di
 /* owner side */
 ACT['pin-reset'] = el => {
   const m = memberOf(el.dataset.id); if (!m) return;
-  m.pin0 = randPin(); delete m.pinHash; delete m.pinSalt; delete m.pinAt;
+  m.pin0 = randPin(); m.pinEpoch = (m.pinEpoch || 0) + 1; delete m.pinHash; delete m.pinSalt; delete m.pinAt;
   db.alerts.filter(a => a.type === 'pin' && a.memberId === m.id).forEach(a => { a.done = true; });
   audit('Member PIN reset', m.name); commit(); openModal(memberModal(m.id)); toast('New temporary PIN created. Send it on WhatsApp.');
 };

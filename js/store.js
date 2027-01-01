@@ -1,7 +1,7 @@
 'use strict';
 /* Data, seed, and all business rules. Everything the screens do goes through here. */
 const KEY = 'pulse-gym-demo-v1', SLOT = 30000;
-let db = null;
+let db = null, DBM = null;   // DBM: the small copy of the data a member sees (online mode)
 const planOf = id => db.plans.find(p => p.id === id);
 const memberOf = id => db.members.find(m => m.id === id);
 
@@ -132,7 +132,11 @@ function loadDb(hotData) {
   if (hotData && hotData.db && hotData.db.v === 1) return hotData.db;
   return freshSeed();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* demo still works in memory */ } }
+function save() {
+  if (db === DBM && DBM) return;   // a member's phone never stores or uploads the gym data
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* demo still works in memory */ }
+  if (CLOUD && typeof cloudSoon === 'function') cloudSoon();
+}
 function commit() { syncFeeAlerts(); syncReminders(); save(); }
 function resetDemo() { try { localStorage.removeItem(KEY); } catch (e) { } db = freshSeed(); save(); }
 const demoDone = k => { if (db.demo.done[k]) return false; db.demo.done[k] = true; return true; };
@@ -382,7 +386,7 @@ function collectFee({ memberId, planId, amount, mode, ref, src, claim }) {
 }
 function addMember({ name, phone, gender, planId, mode, amount, ref }) {
   const T = todayStr(), plan = planOf(planId);
-  const m = { id: 'M' + String(++db.seq.member).padStart(3, '0'), name, gender, phone, planId, exp: addDays(T, -1), joined: T, secret: Math.random().toString(36).slice(2, 10), qrVer: 1, blocked: false, freeze: null, pin0: randPin() };
+  const m = { id: 'M' + String(++db.seq.member).padStart(3, '0'), name, gender, phone, planId, exp: addDays(T, -1), joined: T, secret: Math.random().toString(36).slice(2, 10), qrVer: 1, blocked: false, freeze: null, pin0: randPin(), pinEpoch: 1 };
   db.members.push(m);
   const p = collectFee({ memberId: m.id, planId, amount: amount ?? plan.price, mode, ref });
   audit('Member added', `${name} · ${plan.name}`); save();

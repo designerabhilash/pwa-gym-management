@@ -36,6 +36,10 @@ const gymDaysSoFar = () => { // Mon to Sat days from the 1st to today
 };
 const waLink = (phone, text) => `https://wa.me/91${phone}?text=${encodeURIComponent(text)}`;
 
+/* online mode (Supabase) is on when config.js gives a project URL and key */
+const CLOUD = (window.VX9_CLOUD && window.VX9_CLOUD.url && window.VX9_CLOUD.key) ? window.VX9_CLOUD : null;
+const cloud = { gym: null, status: 'idle', dirty: false, busy: false, base: null, sentAuth: {}, sentViews: {}, mem: null, loading: false, offline: false, guest: null };
+
 /* handler registries, shared by main.js and auth.js */
 const ACT = {}, FORMS = {}, CHANGE = {}, INPUT = {};
 

@@ -35,7 +35,7 @@ const interestOptions = () => ['Gym membership', 'Personal training', ...Array.f
 function siteView() {
   const g = db.gym, c = siteCfg(), brand = BRAND_COLORS.some(x => x[0] === c.accent) ? c.accent : '#2447f5';
   const vars = `--accent:${brand};--accent-ink:#fff;--accent-soft:color-mix(in srgb,${brand} 14%,var(--card));--bar:color-mix(in srgb,${brand} 30%,var(--card));--hero-bg:color-mix(in srgb,${brand} 52%,#0a0a0a)`;
-  const place = c.address || `${g.name}, ${g.area}`;
+  const place = c.address || [g.name, g.area].filter(Boolean).join(', ');
   const plans = db.plans.map(p => `
     <article class="card plan ${p.tag ? 'pick' : ''}">
       ${p.tag ? `<span class="pill info tag">${esc(p.tag)}</span>` : ''}
@@ -54,8 +54,8 @@ function siteView() {
   const form = done ? `
     <div class="stack"><span class="pill ok" style="align-self:flex-start">Enquiry received</span>
       <h3>Thanks, ${esc(first(done.name))}. We will call you within a day.</h3>
-      <p class="mute">You asked about ${esc(done.goal.toLowerCase())}, ${esc(done.slot.toLowerCase())} slot. In this demo the enquiry is already waiting in the Owner app, under Leads.</p>
-      <div class="row wrap"><button class="btn primary" data-act="go" data-to="leads">See it in the Owner app</button><button class="btn" data-act="trial-again">Send another enquiry</button></div></div>` : `
+      <p class="mute">You asked about ${esc(done.goal.toLowerCase())}, ${esc(done.slot.toLowerCase())} slot. ${CLOUD ? 'The gym has your number and will call you.' : 'In this demo the enquiry is already waiting in the Owner app, under Leads.'}</p>
+      <div class="row wrap">${CLOUD ? '' : '<button class="btn primary" data-act="go" data-to="leads">See it in the Owner app</button>'}<button class="btn" data-act="trial-again">Send another enquiry</button></div></div>` : `
     <form data-form="trial" novalidate>
       <div class="field"><label for="tname">Your name</label><input id="tname" name="name" autocomplete="name" placeholder="Aman Verma" required></div>
       <div class="field"><label for="tphone">Phone number</label><input id="tphone" name="phone" inputmode="numeric" autocomplete="tel" placeholder="10 digit number" maxlength="10" required></div>
@@ -69,11 +69,11 @@ function siteView() {
   return `<div class="site" style="${vars}">
     ${c.announce.on && c.announce.text ? `<div class="announce">${esc(siteFill(c.announce.text))}</div>` : ''}
     <section class="site-hero">
-      <span class="kick">${esc(g.name)} · ${esc(g.area)}</span>
+      <span class="kick">${esc([g.name, g.area].filter(Boolean).join(' · '))}</span>
       <h1>${esc(c.headline)}</h1>
       <p>${esc(siteFill(c.sub))}</p>
       <div class="row wrap"><button class="btn primary" data-act="scroll" data-to="enquire">Join now</button><button class="btn ghost" data-act="scroll" data-to="plans">See plans</button></div>
-      <div class="stats"><div><b>${db.members.length}</b><span>Members trained</span></div><div><b>${db.classes.length}</b><span>Group classes</span></div><div><b>${db.trainers.length}</b><span>Expert coaches</span></div><div><b>${Math.max(1, new Date().getFullYear() - c.since)}+</b><span>Years in fitness</span></div></div>
+      ${db.members.length || db.classes.length || db.trainers.length ? `<div class="stats"><div><b>${db.members.length}</b><span>Members trained</span></div><div><b>${db.classes.length}</b><span>Group classes</span></div><div><b>${db.trainers.length}</b><span>Expert coaches</span></div><div><b>${Math.max(1, new Date().getFullYear() - c.since)}+</b><span>Years in fitness</span></div></div>` : ''}
     </section>
     <div class="sec-h"><h2>Train your way</h2><span class="mute sm">Weekly class timetable</span></div>
     <div class="card">${classes || '<div class="empty">Timetable coming soon.</div>'}</div>
@@ -82,7 +82,7 @@ function siteView() {
     <div class="sec-h" id="plans"><h2>Plans</h2><span class="mute sm">Pay by Google Pay, Paytm, cash or card</span></div>
     <div class="plans">${plans}</div>
     <div class="sec-h"><h2>Meet your coaches</h2></div>
-    <div class="trainers">${trainers}</div>
+    <div class="trainers">${trainers || '<div class="card empty">Coaches coming soon.</div>'}</div>
     <div class="sec-h"><h2>Find us</h2></div>
     <div class="card where"><div><b>${esc(place)}</b><div class="mute sm">${esc(siteFill(c.hours))}</div>${c.email ? `<div class="sm" style="margin-top:6px">${esc(c.email)}</div>` : ''}</div>
       <div class="row wrap"><a class="btn" href="tel:${esc(String(g.phone).replace(/[^0-9+]/g, ''))}">Call the front desk</a><a class="btn" target="_blank" rel="noopener" href="${mapsUrl(place)}">Open in Google Maps</a></div></div>
@@ -90,7 +90,7 @@ function siteView() {
     <div class="card faqs">${faqs}</div>
     <div class="sec-h" id="enquire"><h2>Membership enquiry</h2><span class="mute sm">Your first visit is free</span></div>
     <div class="card" style="max-width:560px">${form}</div>
-    <p class="xs mute" style="margin-top:22px">Sample business and sample content for this demo. Every name and number is made up.</p>
+    ${CLOUD ? '' : '<p class="xs mute" style="margin-top:22px">Sample business and sample content for this demo. Every name and number is made up.</p>'}
     <div class="site-cta"><button class="btn primary" data-act="scroll" data-to="enquire">Join now</button><a class="btn" href="tel:${esc(String(g.phone).replace(/[^0-9+]/g, ''))}">Call</a></div>
   </div>`;
 }

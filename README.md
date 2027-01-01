@@ -2,7 +2,7 @@
 
 A gym management app that runs in the browser and installs on a phone like a normal app. It covers the gym's front desk, the owner's dashboard, a member app and the gym's public website, all in one project with no build step.
 
-> **Demo status.** All data is saved in the browser on each device. There is no server, no real WhatsApp and no real payment gateway yet. The sample gym is "Pulse Fitness Club" with 34 made-up members. See [Limits](#limits-of-the-demo) before using it for a live gym.
+> **Two modes.** With Supabase connected (`js/config.js` filled in), the app is **online**: each gym has its own account and shared database, so the owner, the front desk and every member phone see the same data. With `js/config.js` empty, it runs as an **offline demo** that saves data in the browser only, with the sample gym "Pulse Fitness Club". There is still no real WhatsApp sending and no real payment gateway. See [Online mode](#online-mode-supabase) and [Limits](#limits).
 
 ## What it does
 
@@ -88,6 +88,29 @@ For a custom domain, add the DNS records your host shows you. Full steps are in 
 - Passwords are stored as PBKDF2-SHA256 hashes (150,000 rounds) using the browser's WebCrypto.
 - To sign in on another phone, download a backup in **Admin > Data and account**, then choose **Restore from backup file** on the new phone's sign-up screen. The backup holds the password hash, never the password.
 
+## Online mode (Supabase)
+
+One free Supabase project serves every gym. Each gym owner signs up with an email and password and gets a private gym; nobody else can read it.
+
+**Set up once (about 10 minutes)**
+
+1. Create a project at <https://supabase.com>. The database design is already applied for the project `mdgeyqabamgnhktcvhyp`. For a new project, apply the migrations `vx9_core_tables`, `vx9_functions` and `vx9_public_site_and_leads`.
+2. Put the project URL and the **anon** (public) key in `js/config.js`. Never put the `service_role` key anywhere in this app.
+3. In Supabase, open **Authentication > URL Configuration** and set **Site URL** to the address where the app is hosted (for example your Netlify address). Password reset and confirmation links use it.
+4. Optional: in **Authentication > Providers > Email**, turn off **Confirm email** so new owners get in right after sign-up. If it stays on, the owner must tap the link in the email first, and Supabase's built-in email sending is limited to a few messages an hour.
+5. Upload the project to GitHub. Netlify deploys it. Open the site, choose **Owner app**, then **Create a gym account**.
+
+**How it works**
+
+- The owner app keeps the gym's data as one document in the database and saves a moment after each change. Two phones signed in as the same owner are kept in step, and if both edit at once the changes are merged, not overwritten. Offline edits wait on the phone and are sent when the connection returns. The status chip at the top shows **Saved online**, **Saving...** or **Offline**.
+- Every gym gets a 6 character **gym code**. Members open the app with the gym link `https://your-site/?g=CODE#portal`. The WhatsApp login message includes the link and the code. The public website is `https://your-site/?g=CODE#website`.
+- Members log in with mobile number and PIN. The owner gives a temporary PIN, the member picks their own at first login, and five wrong tries lock the login for five minutes. PINs are stored as bcrypt hashes. The owner can reset a PIN, which signs the member out everywhere.
+- Members never write to the gym's data. Freeze requests, payment references, forgotten-PIN alerts and website enquiries arrive as events that the owner app picks up within about 12 seconds.
+- Passwords are checked by Supabase Auth. Forgot password sends an email link that opens the new-password screen.
+- All tables have row level security and no direct access. The app can only call the database functions listed in the migrations.
+
+**Moving the data you already have.** On the sign-up screen choose **The data already on this device**, or sign up empty and use **Admin > Data and account > Restore from backup file**.
+
 ## Project structure
 
 ```
@@ -105,7 +128,9 @@ js/
   views-desk.js         Gate, fees, members, leads, requests
   views-owner.js        Owner dashboard
   views-admin.js        Admin: reports, plans, team, website, settings, data
-  auth.js               Owner sign up, sign in, sessions, recovery
+  auth.js               Owner sign up, sign in, sessions, recovery (offline demo), member PINs
+  config.js             Supabase URL and public key (empty = offline demo)
+  cloud.js              Online mode: sign-up and sign-in, saving, merging, member login, enquiries
   main.js               Routing, rendering, events
   pwa.js                Install button, update bar, service worker setup
 vendor/                 qrcode-generator and jsQR (bundled)
@@ -120,21 +145,23 @@ It is plain HTML, CSS and JavaScript. There is no framework and no build step.
 - Printed pass: `PFC.<member>.S<version>.pass.<hash>`. Reissuing a pass makes the old one show as replaced.
 - Each member has their own secret, and the hash ties the code to it.
 
-## Limits of the demo
+## Limits
 
-- **Data is per device.** Each browser or installed app has its own copy. Changes on one phone do not appear on another.
-- **No server.** Owner sign-in locks the screen but cannot protect data the way a server can. Anyone with access to the browser's storage can read it.
+- **The whole gym is saved as one document.** This is fine for a gym of a few hundred members. For very large gyms, split the data into real tables (members, payments, attendance) later.
+- **Members need the gym link or code.** The member app and the website do not list gyms; this keeps one gym's members from browsing another.
+- **Free Supabase projects pause after about a week without use.** Open the Supabase dashboard and click Restore, or upgrade. The first request after a pause is slow.
 - **The app cannot see money arrive.** It has no link to Google Pay, Paytm or the bank, so a person confirms each QR payment after checking their own UPI app. Automatic matching needs a payment gateway or bank API.
-- **No real messaging or payments.** WhatsApp buttons open a chat with the message ready, and a person taps Send. Nothing is sent automatically. Automatic reminders and confirmations need the WhatsApp Business API, for example through the n8n workflow. Payments are recorded by hand and not checked against Google Pay or Paytm.
-- **Member notifications stay on the device.** The Member app only shows them live when it runs in the same browser as the gate. On a separate phone they need the shared database from the roadmap.
-- **The "Forgot PIN?" alert reaches the owner only when both use the same browser.** On a separate phone the WhatsApp button is the real route until the shared database is built.
+- **No real messaging.** WhatsApp buttons open a chat with the message ready, and a person taps Send. Automatic reminders need the WhatsApp Business API, for example through the n8n workflow.
+- **Owner devices should be private.** A signed-in owner phone holds a copy of the gym's data. Sign out on shared devices.
 - **Backups hold member QR secrets and temporary PINs.** Keep backup files private.
+- **Offline demo mode** keeps data only in that browser and the owner sign-in only locks the screen.
 
 ## Roadmap
 
-- Shared database and real multi-gym accounts, so each gym owner sees only their own gym, with sign-in by mobile number and password. The free Supabase plan is the planned route.
+- Automatic WhatsApp reminders on a schedule, and member list import from CSV.
+- Real tables instead of one document, for large gyms.
 - Automatic payment matching through a payment gateway (UPI webhooks).
-- Automatic WhatsApp reminders and scan confirmations, and push notifications to member phones, once there is a shared database.
+- Push notifications to member phones.
 
 ## Licence
 

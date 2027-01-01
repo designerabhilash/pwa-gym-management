@@ -14,7 +14,7 @@ function resultPanel(r) {
   if (!r) return `<div class="res idle"><div class="scanline"><svg viewBox="0 0 100 100"><path d="M10 30V14a4 4 0 0 1 4-4h16M70 10h16a4 4 0 0 1 4 4v16M90 70v16a4 4 0 0 1-4 4H70M30 90H14a4 4 0 0 1-4-4V70"/><rect x="28" y="28" width="16" height="16" rx="2"/><rect x="56" y="28" width="16" height="16" rx="2"/><rect x="28" y="56" width="16" height="16" rx="2"/><path d="M56 58h6v6h-6zM66 66h6v6h-6z"/></svg></div>
     <h3>Ready to scan</h3><p class="mute">Green means welcome, yellow means fee due, red means entry band.</p>
     <p class="sm" style="max-width:34ch">No camera on this phone? Tap the button to send the selected member's QR to the scanner.</p>
-    <div class="row wrap" style="justify-content:center"><button class="btn primary" data-act="scan-live">Scan sample member</button>${camSupported() ? '<button class="btn" data-act="cam-start">Use camera</button>' : ''}</div></div>`;
+    <div class="row wrap" style="justify-content:center">${CLOUD ? '' : '<button class="btn primary" data-act="scan-live">Scan sample member</button>'}${camSupported() ? '<button class="btn" data-act="cam-start">Use camera</button>' : ''}</div></div>`;
   const m = r.member, kick = { green: 'Entry allowed', yellow: 'Entry allowed · fee due', red: r.flag === 'share' ? 'Do not allow entry' : 'Entry band', info: 'Note' }[r.color];
   return `<div class="res ${r.color} pop" role="status" aria-live="assertive">
     <span class="kick">${kick}</span>
@@ -47,11 +47,11 @@ function gateView() {
         <div class="chips"><span class="pill ok">${c.green} green</span><span class="pill warn">${c.yellow} yellow</span><span class="pill bad">${c.red} red</span></div></div>
       ${g.cam ? '<div class="card camcard"><video id="cam" playsinline muted></video><div class="row between" style="margin-top:10px"><span class="sm mute">Hold the member QR in front of the camera</span><button class="btn sm" data-act="cam-stop">Stop camera</button></div></div>' : ''}
       ${resultPanel(g.last)}
-      <section class="card"><h3 class="card-h">Demo scanner</h3>
-        <p class="sm mute" style="margin-bottom:12px">A real gate camera reads the QR on the member's phone. Here you can send a member's QR to the scanner yourself.</p>
-        <div class="field"><label for="demosel">Member</label><select id="demosel" data-change="demosel">${opts}</select></div>
+      <section class="card"><h3 class="card-h">${CLOUD ? 'Scanner' : 'Demo scanner'}</h3>
+        <p class="sm mute" style="margin-bottom:12px">${CLOUD ? "Use the camera to read the QR on the member's phone, or paste the code below." : "A real gate camera reads the QR on the member's phone. Here you can send a member's QR to the scanner yourself."}</p>
+        ${CLOUD ? (camSupported() ? '<div class="row wrap"><button class="btn primary sm" data-act="cam-start">Use camera</button></div>' : '') : `<div class="field"><label for="demosel">Member</label><select id="demosel" data-change="demosel">${opts}</select></div>
         <div class="row wrap"><button class="btn primary sm" data-act="scan-live">Scan live QR</button>${camSupported() ? '<button class="btn sm" data-act="cam-start">Use camera</button>' : ''}<button class="btn sm" data-act="scan-old">Scan old screenshot</button><button class="btn sm" data-act="scan-again">Scan same QR again</button></div>
-        <h4 style="margin:16px 0 8px">One tap scenarios</h4><div class="chips">${scen}${share ? `<button class="chip r" data-act="scenario-share" data-id="${share.id}">Card sharing · ${esc(first(share.name))}</button>` : ''}</div>
+        <h4 style="margin:16px 0 8px">One tap scenarios</h4><div class="chips">${scen}${share ? `<button class="chip r" data-act="scenario-share" data-id="${share.id}">Card sharing · ${esc(first(share.name))}</button>` : ''}</div>`}
       </section>
       <form class="card" data-form="scan" novalidate><div class="field" style="margin:0 0 10px"><label for="tok">Scanner input</label><input id="tok" name="tok" autocomplete="off" placeholder="Scan or paste a QR code, for example PFC.M001..."></div><button class="btn primary block" type="submit">Scan</button></form>
     </div>

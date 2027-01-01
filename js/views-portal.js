@@ -127,7 +127,7 @@ function portalView() {
       <div class="ring" aria-live="off"><svg viewBox="0 0 26 26"><circle class="bg" cx="13" cy="13" r="10"/><circle class="fg" id="qrring" cx="13" cy="13" r="10" stroke-dasharray="62.83" stroke-dashoffset="0"/></svg><span id="qrcount">New QR in 0:30</span></div>
       <p class="xs mute" style="margin-top:6px">Live QR. It changes every 30 seconds and again after every entry.</p>
       ${since ? `<p class="pill info" style="margin-top:10px">Inside since ${fmtT(since)}</p>` : ''}
-      <div class="row wrap" style="justify-content:center;margin-top:12px"><button class="btn sm dark" data-act="portal-scan">Demo: scan me at the owner app gate</button><button class="btn sm" data-act="copytok">Copy code</button></div>
+      <div class="row wrap" style="justify-content:center;margin-top:12px">${CLOUD ? '' : '<button class="btn sm dark" data-act="portal-scan">Demo: scan me at the owner app gate</button>'}<button class="btn sm" data-act="copytok">Copy code</button></div>
       <div class="xs mute" id="qrtok" style="margin-top:8px;word-break:break-all"></div>
     </section>
     <section class="card" id="notescard">${notesInner(m)}</section>

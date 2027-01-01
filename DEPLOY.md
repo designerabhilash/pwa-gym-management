@@ -37,3 +37,9 @@ The files in this folder (index.html, sw.js, manifest.webmanifest, css, js, icon
 - Owner sign-in stays on for 30 days on each device ("Keep me signed in"). After that, or after Sign out, the owner signs in again with the email and password.
 - A new domain is a new storage area, so anything saved on the old Claude preview does not carry over. Use Admin > Data and account > Backup to move data.
 - Updates: upload the new files over the old ones. Open apps show a "Refresh" bar when a new version is ready.
+
+## Online mode checklist
+
+- `js/config.js` holds the Supabase URL and anon key. Leave it as is to run online, or empty it to run the offline demo.
+- Supabase > Authentication > URL Configuration > Site URL = your live address (needed for password reset links).
+- Test once on the live site: create a gym account, add a member, open `?g=CODE#portal` on another phone and log in with the temporary PIN.
